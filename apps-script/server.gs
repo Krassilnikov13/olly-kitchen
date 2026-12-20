@@ -60,6 +60,7 @@ function handleApi_(action, payload, token) {
       else if (action === 'getLog') result = Core.getLog(db, user);
       else if (action === 'getViews') result = Core.getViews(db, user);
       else if (action === 'listStaff') result = Core.listStaff(db, user);
+      else if (action === 'importCards') result = payload.dryRun ? Core.importCards(db, user, payload) : withLock_(function () { return Core.importCards(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
     }

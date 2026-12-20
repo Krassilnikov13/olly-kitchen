@@ -62,6 +62,7 @@ function handleApi_(action, payload, token) {
       else if (action === 'getLog') result = Core.getLog(db, user);
       else if (action === 'getViews') result = Core.getViews(db, user);
       else if (action === 'listStaff') result = Core.listStaff(db, user);
+      else if (action === 'importCards') result = payload.dryRun ? Core.importCards(db, user, payload) : withLock_(function () { return Core.importCards(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
     }
@@ -640,6 +641,100 @@ var Core = (function () {
     return { ok: true, id: id };
   }
 
+  // ---------- импорт техкарт (из iiko), только шеф ----------
+  // p.data = { cards:[{key, id?, type, name, section?, menuSection?, halls?, yield, yieldUnit, iikoCode?, delete?}],
+  //            rows:[{card:key, ref:key|'', name, unit, gross?, net, note?}] }
+  // p.dryRun = true — только посчитать, ничего не записывать.
+  // Карта ищется по id, потом по коду iiko, потом по названию того же типа. Состав заменяется целиком,
+  // фото и технология остаются.
+  function importCards(db, user, p) {
+    if (!user || user.role !== 'admin') return fail('forbidden', 'Импорт — только для шефа');
+    var data = (p && p.data) || {};
+    var inCards = data.cards || [], inRows = data.rows || [];
+    if (!inCards.length) return fail('bad', 'В файле нет карт');
+    var cards = db.get('cards'), rows = db.get('rows');
+    var byId = {}, byCode = {}, byName = {};
+    cards.forEach(function (c) {
+      byId[c.id] = c;
+      if (str(c.iikoCode)) byCode[(c.type === 'pf' ? 'pf' : 'dish') + '|' + str(c.iikoCode)] = c;
+      if (!c.deleted) byName[(c.type === 'pf' ? 'pf' : 'dish') + '|' + low(c.name)] = c;
+    });
+    var hasRows = {};
+    rows.forEach(function (r) { hasRows[r.cardId] = true; });
+    var now = nowIso(), keyToId = {}, plan = [], st = { created: 0, updated: 0, overwritten: 0, trashed: 0, rows: 0, links: 0 };
+    var overwrittenNames = [], seenKey = {};
+    for (var i = 0; i < inCards.length; i++) {
+      var ic = inCards[i] || {};
+      var k = str(ic.key), type = ic.type === 'pf' ? 'pf' : 'dish', name = str(ic.name);
+      if (!k || seenKey[k]) return fail('bad', 'Повтор или пустой ключ карты в файле: ' + k);
+      seenKey[k] = true;
+      var ex = (str(ic.id) && byId[str(ic.id)]) || (str(ic.iikoCode) && byCode[type + '|' + str(ic.iikoCode)]) || byName[type + '|' + low(name)] || null;
+      if (ic['delete']) { if (ex && !ex.deleted) { plan.push({ trash: ex }); st.trashed++; } continue; }
+      if (!name) return fail('bad', 'Карта без названия в файле');
+      if (ex) { st.updated++; if (hasRows[ex.id]) { st.overwritten++; if (overwrittenNames.length < 30) overwrittenNames.push(str(ex.name)); } }
+      else st.created++;
+      var id = ex ? ex.id : newId('c');
+      keyToId[k] = id;
+      plan.push({ ex: ex, id: id, ic: ic, type: type, name: ex && type === 'dish' && ex.menuSection ? str(ex.name) : name });
+    }
+    // строки
+    var newRows = [], byCard = {};
+    for (var j = 0; j < inRows.length; j++) {
+      var r = inRows[j] || {};
+      var cid = keyToId[str(r.card)];
+      if (!cid) continue;
+      var ref = str(r.ref) ? keyToId[str(r.ref)] || '' : '';
+      if (ref === cid) ref = '';
+      byCard[cid] = (byCard[cid] || 0) + 1;
+      newRows.push({ id: newId('r'), cardId: cid, pos: byCard[cid], refCardId: ref, name: str(r.name),
+        unit: UNITS.indexOf(str(r.unit)) >= 0 ? str(r.unit) : 'г', gross: num(r.gross), net: num(r.net), note: str(r.note) });
+      if (ref) st.links++;
+    }
+    st.rows = newRows.length;
+    // кольца
+    var touched = {};
+    plan.forEach(function (x) { if (x.id) touched[x.id] = true; });
+    var all = rows.filter(function (r) { return !touched[r.cardId]; }).concat(newRows);
+    var edges = {};
+    all.forEach(function (r) { if (r.refCardId) (edges[r.cardId] = edges[r.cardId] || []).push(r.refCardId); });
+    var state = {}, names = {};
+    plan.forEach(function (x) { if (x.id) names[x.id] = x.name; });
+    function visit(n) {
+      if (state[n] === 1) return n;
+      if (state[n] === 2) return null;
+      state[n] = 1;
+      var e = edges[n] || [];
+      for (var q = 0; q < e.length; q++) { var c = visit(e[q]); if (c) return c; }
+      state[n] = 2; return null;
+    }
+    for (var n in edges) { var cyc = visit(n); if (cyc) return fail('cycle', 'В файле кольцо из ПФ: «' + (names[cyc] || (byId[cyc] && byId[cyc].name) || cyc) + '» входит сам в себя'); }
+    if (p.dryRun) return { ok: true, dryRun: true, stats: st, overwritten: overwrittenNames };
+    // запись
+    var idx = {};
+    cards.forEach(function (c, ii) { idx[c.id] = ii; });
+    plan.forEach(function (x) {
+      if (x.trash) { x.trash.deleted = now; x.trash.updatedAt = now; x.trash.updatedBy = user.name; return; }
+      var ic = x.ic, ex = x.ex;
+      var halls = ic.halls != null && str(ic.halls) ? str(ic.halls).split(',').map(str).filter(function (h) { return HALLS.indexOf(h) >= 0; }).join(',') : (ex ? str(ex.halls) : '');
+      var c = {
+        id: x.id, type: x.type, name: x.name,
+        section: SECTIONS.indexOf(str(ic.section)) >= 0 ? str(ic.section) : (ex ? str(ex.section) : ''),
+        menuSection: x.type === 'dish' ? (str(ic.menuSection) || (ex ? str(ex.menuSection) : '')) : '',
+        halls: x.type === 'dish' ? halls : '',
+        yield: num(ic.yield), yieldUnit: UNITS.indexOf(str(ic.yieldUnit)) >= 0 ? str(ic.yieldUnit) : 'г',
+        tech: ex ? (ex.tech == null ? '' : String(ex.tech)) : '',
+        photoId: ex ? str(ex.photoId) : '', iikoCode: str(ic.iikoCode) || (ex ? str(ex.iikoCode) : ''),
+        deleted: ex ? str(ex.deleted) : '', createdAt: ex ? str(ex.createdAt) : now, updatedAt: now, updatedBy: user.name
+      };
+      if (ex) cards[idx[ex.id]] = c; else cards.push(c);
+    });
+    db.set('cards', cards);
+    db.set('rows', all);
+    db.add('log', { time: now, user: user.name, cardId: '', cardName: str(data.source) || 'файл',
+      action: 'Импорт техкарт', details: 'новых ' + st.created + ', обновлено ' + st.updated + ', в корзину ' + st.trashed + ', строк состава ' + st.rows + ', связок с ПФ ' + st.links });
+    return { ok: true, stats: st };
+  }
+
   function setDeleted(db, user, id, del) {
     if (!canEdit(user)) return fail('forbidden', 'Нет прав');
     var cards = db.get('cards');
@@ -700,7 +795,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listStaff: listStaff, saveStaff: saveStaff,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     index: index, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

@@ -407,6 +407,11 @@
   .item-row.off .item-name{color:var(--ink-soft);}
   .role-hint{font-size:13px; color:var(--ink-soft); margin:8px 4px 0;}
   .seg button:disabled{opacity:.35; cursor:default;}
+  .imp-pick{display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; margin-top:4px;}
+  .imp-box{background:var(--card); border-radius:16px; padding:14px 16px; margin-top:14px; display:flex; flex-direction:column; gap:6px; font-size:15px; color:var(--ink-soft);}
+  .imp-box b{color:var(--ink); font-size:16px;}
+  .imp-box.ok b{color:#5BD17A;}
+  .imp-box.warn b{color:var(--accent);}
 </style>
 </head>
 <body>
@@ -522,6 +527,7 @@ var Demo = (function(){
       case 'getLog': return Core.getLog(db, user);
       case 'getViews': return Core.getViews(db, user);
       case 'listStaff': return Core.listStaff(db, user);
+      case 'importCards': return Core.importCards(db, user, p);
       case 'saveStaff': return Core.saveStaff(db, user, p);
     }
     return {error:'unknown', message:'Неизвестное действие'};
@@ -592,6 +598,7 @@ function route(){
   if(parts[0]==='log') return {view:'log'};
   if(parts[0]==='views') return {view:'views'};
   if(parts[0]==='staff') return {view:'staff'};
+  if(parts[0]==='import') return {view:'import'};
   if(parts[0]==='me') return {view:'me'};
   return {view:'list'};
 }
@@ -847,6 +854,7 @@ function renderProfile(){
       '<button data-m="new">'+ic('plus')+'<span class="lbl">Новая техкарта</span>'+ic('chev')+'</button>'+
       '<button data-m="log">'+ic('log')+'<span class="lbl">Журнал правок</span>'+ic('chev')+'</button>'+
       (isAdmin()?'<button data-m="staff">'+ic('team')+'<span class="lbl">Сотрудники</span>'+ic('chev')+'</button>':'')+
+      (isAdmin()?'<button data-m="import">'+ic('reset')+'<span class="lbl">Импорт техкарт</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="views">'+ic('eye')+'<span class="lbl">Кто что смотрел</span>'+ic('chev')+'</button>':'')+
       '<button data-m="trash">'+ic('trash')+'<span class="lbl">Корзина</span>'+(trash?'<span class="cnt">'+trash+'</span>':'')+ic('chev')+'</button></div>';
   }
@@ -926,6 +934,51 @@ function staffSheet(u){
     }).catch(function(e){ if(btn){ btn.disabled=false; btn.textContent=isNew?'Добавить':'Сохранить'; } err(e.message); });
   }
   sheet(body(), bind);
+}
+
+/* ---------- ИМПОРТ ТЕХКАРТ (только шеф) ---------- */
+var imp = {data:null, file:'', preview:null, busy:false, done:null, error:''};
+function renderImport(){
+  var html = header({back:true, title:'Импорт техкарт'})+'<main>';
+  html += '<div class="page-note">Файл импорта готовит Claude из выгрузки iiko. Составы, граммовки и выход заменяются данными из файла. Фото и технология у карт остаются.</div>';
+  if(imp.done){
+    var s = imp.done;
+    html += '<div class="imp-box ok"><b>Загружено</b><span>Новых карт: '+s.created+'</span><span>Обновлено: '+s.updated+'</span><span>Строк состава: '+s.rows+' · связок с ПФ: '+s.links+'</span>'+(s.trashed?'<span>В корзину: '+s.trashed+'</span>':'')+'</div>';
+    html += '<button class="btn primary" data-act="impAgain" style="width:100%;margin-top:14px">Загрузить другой файл</button>';
+  }else{
+    html += '<label class="btn ghost imp-pick" style="width:100%">'+ic('log')+(imp.file?esc(imp.file):'Выбрать файл .json')+'<input type="file" id="impFile" accept=".json,application/json" hidden></label>';
+    if(imp.error) html += '<div class="login-err">'+esc(imp.error)+'</div>';
+    if(imp.busy) html += '<div class="loading">'+(imp.preview?'Загружаю в таблицу…':'Проверяю файл…')+'</div>';
+    if(imp.preview && !imp.busy){
+      var p = imp.preview.stats;
+      html += '<div class="imp-box"><b>Что произойдёт</b><span>Новых карт: '+p.created+'</span><span>Обновится: '+p.updated+'</span><span>Строк состава: '+p.rows+' · связок с ПФ: '+p.links+'</span>'+(p.trashed?'<span>В корзину: '+p.trashed+'</span>':'')+'</div>';
+      if(p.overwritten) html += '<div class="imp-box warn"><b>У '+p.overwritten+' '+plural(p.overwritten,'карты','карт','карт')+' уже есть состав — он заменится</b><span>'+esc(imp.preview.overwritten.join(', '))+(p.overwritten>imp.preview.overwritten.length?' и другие':'')+'</span></div>';
+      html += '<button class="btn primary" data-act="impGo" style="width:100%;margin-top:14px">Загрузить</button>';
+    }
+  }
+  $('root').innerHTML = html+'</main>';
+  var f = $('impFile');
+  if(f) f.onchange = function(){
+    var file = f.files && f.files[0]; if(!file) return;
+    imp = {data:null, file:file.name, preview:null, busy:true, done:null, error:''}; renderImport();
+    var rd = new FileReader();
+    rd.onload = function(){
+      try{ imp.data = JSON.parse(rd.result); }catch(e){ imp.busy=false; imp.error='Это не файл импорта'; renderImport(); return; }
+      if(!imp.data || !imp.data.cards){ imp.busy=false; imp.error='В файле нет техкарт'; renderImport(); return; }
+      api('importCards', {data:imp.data, dryRun:true}).then(function(r){ imp.preview=r; imp.busy=false; renderImport(); })
+        .catch(function(e){ imp.busy=false; imp.error=e.message; renderImport(); });
+    };
+    rd.readAsText(file);
+  };
+}
+function importGo(){
+  if(!imp.data || imp.busy) return;
+  imp.busy = true; renderImport();
+  api('importCards', {data:imp.data}).then(function(r){
+    imp.busy=false; imp.done=r.stats; imp.data=null;
+    state.index=null; state.cards={}; loadIndex(); toast('Техкарты загружены');
+    renderImport();
+  }).catch(function(e){ imp.busy=false; imp.error=e.message; renderImport(); });
 }
 
 /* ---------- КАРТА ---------- */
@@ -1286,6 +1339,7 @@ function profileAction(m){
   else if(m==='log'){ state.log=null; go('#/log'); }
   else if(m==='views'){ state.views=null; go('#/views'); }
   else if(m==='staff'){ state.staff=null; go('#/staff'); }
+  else if(m==='import'){ imp={data:null, file:'', preview:null, busy:false, done:null, error:''}; go('#/import'); }
   else if(m==='reset') confirmSheet('Сбросить демо?', 'Все изменения в демо удалятся, вернётся стартовый набор.', 'Сбросить', true, function(){ Demo.reset(); state.cards={}; loadIndex(); });
   else if(m==='logout') confirmSheet('Выйти?', 'Чтобы зайти снова, понадобится PIN.', 'Выйти', true, logout);
 }
@@ -1357,6 +1411,7 @@ function render(){
   else if(r.view==='log' && canEdit()) renderLog();
   else if(r.view==='views' && isAdmin()) renderViews();
   else if(r.view==='staff' && isAdmin()) renderStaff();
+  else if(r.view==='import' && isAdmin()) renderImport();
   else if(r.view==='me') renderProfile();
   else renderList();
 }
@@ -1370,6 +1425,8 @@ document.addEventListener('click', function(ev){
   if(t.hasAttribute('data-m')){ profileAction(t.getAttribute('data-m')); return; }
   if(t.getAttribute('data-act')==='staff'){ staffSheet(state.staff.staff[+t.getAttribute('data-i')]); return; }
   if(t.getAttribute('data-act')==='staffNew'){ staffSheet(null); return; }
+  if(t.getAttribute('data-act')==='impGo'){ importGo(); return; }
+  if(t.getAttribute('data-act')==='impAgain'){ imp={data:null, file:'', preview:null, busy:false, done:null, error:''}; renderImport(); return; }
   if(t.hasAttribute('data-nav')){
     var nv = t.getAttribute('data-nav');
     if(nv==='me'){ go('#/me'); return; }
