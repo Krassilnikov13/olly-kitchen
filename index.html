@@ -14,7 +14,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <style>
@@ -346,18 +346,15 @@
   .ph:active, .btn:active, .chip:active, .float-add:active{transform:scale(.97);}
   @media (prefers-reduced-motion: reduce){ *{transition:none !important; scroll-behavior:auto !important;} .ph:active, .btn:active, .chip:active, .float-add:active{transform:none;} }
 
-  /* ===== Шрифты: Unbounded — логотип и крупные заголовки, Onest — весь остальной текст ===== */
-  body, input, textarea, select, button{font-family:"Onest", -apple-system, system-ui, sans-serif;}
-  .eyebrow{font-family:"Unbounded", "Onest", sans-serif; font-weight:600; font-size:15px; letter-spacing:0; text-transform:none; gap:6px;}
+  /* ===== Шрифт как в ABR+: системный SF Pro на iPhone и Mac, Inter на Android и Windows ===== */
+  body, input, textarea, select, button{font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;}
+  .eyebrow{font-size:15px; font-weight:700; letter-spacing:0; text-transform:none; gap:6px;}
   .eyebrow img{margin-right:3px;}
-  .eyebrow .who{font-family:"Onest", sans-serif; font-weight:500; letter-spacing:0;}
-  h1.large{font-family:"Unbounded", "Onest", sans-serif; font-size:26px; line-height:32px; font-weight:600; letter-spacing:-.01em;}
-  .login-head h1{font-family:"Unbounded", "Onest", sans-serif; font-size:40px; font-weight:700; letter-spacing:-.01em; text-transform:none;}
-  .login-head h1 .plus, .eyebrow .plus{color:var(--accent);}
-  .me-nums b{font-family:"Unbounded", "Onest", sans-serif; font-weight:600; font-size:40px;}
-  .yb .big, .yb .big small{font-family:"Unbounded", "Onest", sans-serif; font-weight:600; font-size:27px;}
-  .group-head, .sec-title{font-weight:650;}
-  .card-title{font-weight:700; letter-spacing:-.015em;}
+  .eyebrow .who{font-weight:400;}
+  .eyebrow .plus, .login-head h1 .plus{color:var(--accent);}
+  h1.large{font-size:28px; line-height:34px; font-weight:700; letter-spacing:-.01em;}
+  .login-head h1{font-size:36px; font-weight:700; letter-spacing:-.02em; text-transform:none;}
+  .me-nums b{font-size:44px; font-weight:700;}
 </style>
 </head>
 <body>
@@ -646,7 +643,7 @@ var ICONS = {
   spark:'<path d="M12 2.5c.6 5.2 4.3 8.9 9.5 9.5-5.2.6-8.9 4.3-9.5 9.5-.6-5.2-4.3-8.9-9.5-9.5 5.2-.6 8.9-4.3 9.5-9.5z"/>'
 };
 function ic(name){ return '<svg class="i" viewBox="0 0 24 24">'+ICONS[name]+'</svg>'; }
-function brandHtml(){ return esc(APP_NAME).replace('+','<span class="plus">+</span>'); }
+function brandHtml(){ return '<span class="brand">'+esc(APP_NAME).replace('+','<span class="plus">+</span>')+'</span>'; }
 function demoBar(){ return DEMO ? '<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>' : ''; }
 // экраны внутри (карта, редактор, журнал): стрелка назад и заголовок
 function header(opts){
