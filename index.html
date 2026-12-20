@@ -752,6 +752,7 @@ function logout(){
   resetService();
   kitchenMode(false);state.scale={};
   saveAuth(null);
+  try{ sessionStorage.removeItem(IDX_KEY); sessionStorage.removeItem('olly_pdf_info'); }catch(e){}
   state.index=null; state.cards={}; state.edit=null; state.log=null; state.views=null; state.staff=null;
   loginState = {users:null, name:null, pin:'', error:'', busy:false};
   if(location.hash) history.replaceState(null, '', location.pathname+location.search);
@@ -819,12 +820,26 @@ function checkCards(){
 }
 setInterval(checkCards,90000);
 document.addEventListener('visibilitychange',checkCards);
+// Последний список техкарт держим до закрытия вкладки (sessionStorage), чтобы при «потянуть — обновить»
+// экран не пустел, пока свежие данные идут с сервера. Граммовок тут нет — только названия и состав для поиска.
+var IDX_KEY='olly_idx_v1';
+function idxOwner(){ return auth && auth.user ? auth.user.name+'|'+auth.user.role : ''; }
+function restoreIndex(){
+  if(state.index!==null || !auth) return;
+  try{
+    var c=JSON.parse(sessionStorage.getItem(IDX_KEY)||'null');
+    if(!c || c.who!==idxOwner()) return;
+    state.index=c.cards; state.ingredients=c.ingredients||[]; state.menuOrder=c.menuOrder||[];
+    state.stale=true;   // показать сразу, но тихо обновить с сервера
+  }catch(e){}
+}
 function loadIndex(){
   state.loading = true;
   return api('getIndex').then(function(r){
     state.index = r.cards || [];
     state.ingredients = r.ingredients || [];
     state.menuOrder = r.menuOrder || [];
+    try{ sessionStorage.setItem(IDX_KEY, JSON.stringify({who:idxOwner(), cards:state.index, ingredients:state.ingredients, menuOrder:state.menuOrder})); }catch(e){}
     if(r.me){ auth.user = r.me; saveAuth(auth); }  // роль могли поменять в таблице
     state.loading = false;
     render();
@@ -1121,8 +1136,11 @@ function bindPdfRow(row){
   var loaded=false;
   function update(info){
     loaded=true;date.textContent=info.time?'Обновлено '+fmtTime(info.time):'Пока не загружено';
+    try{ var all=JSON.parse(sessionStorage.getItem('olly_pdf_info')||'{}'); all[kind]=info.time||''; sessionStorage.setItem('olly_pdf_info',JSON.stringify(all)); }catch(e){}
     if(pick)pick.textContent=info.time?'Заменить PDF':'Загрузить PDF';
   }
+  try{ var seen=JSON.parse(sessionStorage.getItem('olly_pdf_info')||'{}')[kind];
+    if(seen!==undefined){ date.textContent=seen?'Обновлено '+fmtTime(seen):'Пока не загружено'; if(pick)pick.textContent=seen?'Заменить PDF':'Загрузить PDF'; } }catch(e){}
   api('menuInfo',{kind:kind}).then(function(info){if(!loaded)update(info);}).catch(function(){if(!loaded)date.textContent='Нажми, чтобы повторить';});
   btn.onclick=async function(){
     btn.disabled=true;date.textContent='Загружаю меню…';
@@ -1758,7 +1776,7 @@ function renderTrash(){
   var list = (state.index||[]).filter(function(c){ return c.deleted; });
   var html = header({back:true, title:'Корзина'})+'<main>';
   html += '<div class="page-note">Удалённые карты. Поварам не видны. Их можно открыть и восстановить.</div>';
-  html += list.length ? '<div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>' : emptyBox('Корзина пуста', 'Удалённые карты появятся здесь');
+  html += state.index===null ? '<div class="loading">Загрузка…</div>' : list.length ? '<div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>' : emptyBox('Корзина пуста', 'Удалённые карты появятся здесь');
   $('root').innerHTML = html+'</main>';
 }
 function renderLog(){
@@ -1868,7 +1886,8 @@ function render(){
   if(!auth){ renderLogin(); return; }
   if(me().role==='waiter'||(canEdit()&&route().view==='service')){renderWaiter();return;}
   if(route().view==='lab'&&canEdit()){renderLab(route().id);return;}
-  if(state.index===null && !state.loading) loadIndex();
+  restoreIndex();
+  if((state.index===null || state.stale) && !state.loading){ state.stale=false; loadIndex(); }
   var r = route();
   if(r.view!=='edit') state.edit = null;
   if(r.view==='category')renderCategory(r);
