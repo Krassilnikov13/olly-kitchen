@@ -869,7 +869,7 @@ function header(opts){
 function pageHead(title){
   return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=rings1" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
 }
-var NAV = [{key:'hot', label:'Горячий'}, {key:'cold', label:'Холодный'}, {key:'special',label:'Спешлы'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
+var NAV = [{key:'hot', label:'Горячий'}, {key:'cold', label:'Холодный'}, {key:'special',label:'Special'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
 function tabbar(active){
   var previous=document.querySelector('.tabbar .active');
   var to=NAV.findIndex(function(n){return n.key===active;});
@@ -893,7 +893,7 @@ function rowHtml(c, inSearch){
   if(inSearch) sub.push(c.type==='pf' ? 'Полуфабрикат' : (c.section||'').replace(' цех','')+(c.menuSection?' · '+c.menuSection:''));
   else if(c.type==='dish') sub.push(hallsText(c.halls));
   else if(c.yield!=='') sub.push('Выход '+fmtNum(c.yield)+' '+c.yieldUnit);
-  if(c.special)sub.unshift('Спешл');
+  if(c.special)sub.unshift('Special');
   var subHtml = esc(sub.filter(Boolean).join(' · '));
   if(canEdit() && !c.ing) subHtml += (subHtml?' · ':'')+'<span class="warn">нет состава</span>';
   if(c.pending) subHtml+=(subHtml?' · ':'')+'<span class="warn">Обновлено</span>';
@@ -905,7 +905,7 @@ function plural(n, one, few, many){ var m10=n%10, m100=n%100; return m10===1&&m1
 function emptyBox(title, text){ return '<div class="empty-box"><b>'+esc(title)+'</b><span>'+text+'</span></div>'; }
 
 /* ---------- СПИСОК ---------- */
-var TAB_TITLES = {special:'Спешлы',hot:'Горячий цех', cold:'Холодный цех', pf:'Полуфабрикаты'};
+var TAB_TITLES = {special:'Special',hot:'Горячий цех', cold:'Холодный цех', pf:'Полуфабрикаты'};
 function renderList(){
   var root=$('root');
   var html = pageHead(state.q.trim() ? 'Поиск' : TAB_TITLES[state.tab]);
@@ -956,9 +956,9 @@ function renderListBody(){
   if(state.tab==='pf' || state.tab==='special'){
     // спешлы: рядом блюда одного меню (Новогоднее, Christmas…), внутри — по алфавиту
     list.sort(function(a,b){ return (state.tab==='special' ? (a.menuSection||'').localeCompare(b.menuSection||'','ru') : 0) || a.name.localeCompare(b.name,'ru'); });
-    if(!list.length) html += state.tab==='pf' ? emptyBox('ПФ пока нет', canEdit()?'Нажми «+», чтобы создать первую карту':'Шеф ещё не добавил полуфабрикаты') : emptyBox('Спешлов пока нет', canEdit()?'Нажми «+», чтобы добавить спешл':'Здесь появятся сезонные и праздничные блюда');
+    if(!list.length) html += state.tab==='pf' ? emptyBox('ПФ пока нет', canEdit()?'Нажми «+», чтобы создать первую карту':'Шеф ещё не добавил полуфабрикаты') : emptyBox('Special пока нет', canEdit()?'Нажми «+», чтобы добавить блюдо в Special':'Здесь появятся сезонные и праздничные блюда');
     else if(state.tab==='pf') html += '<div class="group-head"><span>Все ПФ</span><span>'+list.length+'</span></div><div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>';
-    else html += '<div class="group-head"><span>Все спешлы</span><span>'+list.length+'</span></div><div class="category-items grid">'+list.map(function(c){ return miniHtml(c, true); }).join('')+'</div>';
+    else html += '<div class="group-head"><span>Все Special</span><span>'+list.length+'</span></div><div class="category-items grid">'+list.map(function(c){ return miniHtml(c, true); }).join('')+'</div>';
     box.innerHTML = html; return;
   }
   if(state.tab!=='pf'){
@@ -1065,8 +1065,9 @@ function renderProfile(){
   var pf = total.filter(function(c){ return c.type==='pf'; }).length;
   var empty = total.filter(function(c){ return c.type==='dish' && !c.ing; }).length;
   var dishes = total.length-pf;
-  html += '<div class="me-card"><div class="me-nums"><div><b>'+dishes+'</b><span>'+plural(dishes,'блюдо','блюда','блюд')+'</span></div><div><b>'+pf+'</b><span>ПФ</span></div></div>'+
-    '<div class="me-note">'+(canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав') : 'Роль: '+esc(roleName(u.role)))+'</div>'+
+  var ready = state.index!==null;   // пока техкарты грузятся — не показываем нули
+  html += '<div class="me-card"><div class="me-nums"><div><b>'+(ready?dishes:'…')+'</b><span>'+plural(dishes,'блюдо','блюда','блюд')+'</span></div><div><b>'+(ready?pf:'…')+'</b><span>ПФ</span></div></div>'+
+    '<div class="me-note">'+(!ready ? 'Загружаю техкарты…' : canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав') : 'Роль: '+esc(roleName(u.role)))+'</div>'+
     '<span class="olly-rings" aria-hidden="true"></span></div>';
   html+=pdfPanel();
   if(canEdit())html+='<div class="menu-group"><button id="servicePreview">'+ic('eye')+'<span class="lbl">Меню глазами официанта</span>'+ic('chev')+'</button></div>';
@@ -1103,7 +1104,7 @@ function demoMenu(action,p,user){
     return action==='menuInfo'?{time:current.time}:current;
   }catch(e){return {error:'storage',message:'Не хватает места в демо. Попробуй PDF меньшего размера.'};}
 }
-var PDF_KINDS=[['main','Основное меню'],['special','Спешл-меню']];
+var PDF_KINDS=[['main','Основное меню'],['special','Special меню']];
 function pdfPanel(){
   return '<div class="pdfPanel">'+PDF_KINDS.map(function(k){
     return '<div class="pdfRow" data-kind="'+k[0]+'"><button class="pdfOpen"><b>PDF</b><span>'+k[1]+'<small class="pdfDate">Проверяю версию…</small></span>'+ic('chev')+'</button>'+
@@ -1114,7 +1115,7 @@ function bindPdf(){
   document.querySelectorAll('.pdfRow').forEach(bindPdfRow);
 }
 function bindPdfRow(row){
-  var kind=row.getAttribute('data-kind'), title=kind==='special'?'Спешл-меню':'Основное меню';
+  var kind=row.getAttribute('data-kind'), title=kind==='special'?'Special меню':'Основное меню';
   var btn=row.querySelector('.pdfOpen'), date=row.querySelector('.pdfDate'), pick=row.querySelector('.pdfPick'), input=row.querySelector('.pdfInput'), session=auth;
   if(!btn)return;
   var loaded=false;
@@ -1148,7 +1149,7 @@ function bindPdfRow(row){
     try{
       if(await file.slice(0,5).text()!=='%PDF-' || !(await file.slice(-2048).text()).includes('%%EOF'))return toast('Проверь формат PDF');
       if(!pick.isConnected||auth!==session)return;
-      confirmSheet(kind==='special'?'Обновить спешл-меню?':'Обновить основное меню?',esc(file.name)+' · Файл станет доступен всем сотрудникам.', 'Загрузить',false,function(){
+      confirmSheet(kind==='special'?'Обновить Special меню?':'Обновить основное меню?',esc(file.name)+' · Файл станет доступен всем сотрудникам.', 'Загрузить',false,function(){
         if(auth!==session||!canEdit())return;
         pick.disabled=btn.disabled=true;pick.textContent='Загружаю…';
         function failed(e){pick.disabled=btn.disabled=false;pick.textContent='Повторить загрузку';toast(e.message);}
@@ -1401,7 +1402,7 @@ function renderCard(id){
     '<h2 class="card-title">'+esc(c.name)+'</h2></div>';
   else html += '<h2 class="card-title plain">'+esc(c.name)+'</h2>';
   var meta = [];
-  if(c.special)meta.push('<span class="m-sec">Спешл</span>');
+  if(c.special)meta.push('<span class="m-sec">Special</span>');
   if(c.hideService)meta.push('<span>Скрыто от зала</span>');
   if(c.type==='pf') meta.push('<span class="m-pf">Полуфабрикат</span>');
   if(c.section) meta.push('<span class="m-sec">'+esc(c.section)+'</span>');
@@ -1603,7 +1604,7 @@ function renderEdit(id){
     Core.SECTIONS.map(function(s){ return '<button class="'+(e.section===s?'sel':'')+'" data-sec="'+esc(s)+'">'+esc(s)+'</button>'; }).join('')+
     (e.type==='pf'?'<button class="'+(!e.section?'sel':'')+'" data-sec="">Общий</button>':'')+'</div></div>';
   if(e.type==='dish'){
-    html+='<div class="field"><label>Меню</label><div class="seg"><button id="regular" class="'+(!e.special?'sel':'')+'">Основное</button><button id="special" class="'+(e.special?'sel':'')+'">Спешлы</button></div></div>';
+    html+='<div class="field"><label>Меню</label><div class="seg"><button id="regular" class="'+(!e.special?'sel':'')+'">Основное</button><button id="special" class="'+(e.special?'sel':'')+'">Special</button></div></div>';
     var secs = state.menuOrder.slice();
     (state.index||[]).forEach(function(c){ if(c.menuSection && secs.indexOf(c.menuSection)<0) secs.push(c.menuSection); });
     html += '<div class="field"><label>Раздел меню</label><input type="text" id="f_menu" list="menuSecs" value="'+esc(e.menuSection)+'" placeholder="Например, Основные блюда">'+
@@ -1820,12 +1821,12 @@ function renderWaiter(){
       var d=dishes.find(function(x){return x.id===id;});
       if(!d){box.innerHTML=emptyBox('Блюдо снято с меню','Вернись к списку блюд');return;}
       box.innerHTML=(d.photoId?'<div class="cover">'+servicePicture(d,true)+'<button class="zoom-open" data-act="zoom" aria-label="Рассмотреть фото"></button><h2 class="card-title">'+esc(d.name)+'</h2></div>':'<h2 class="card-title plain">'+esc(d.name)+'</h2>')+
-        '<div class="meta-line"><span class="m-sec">'+esc(d.special?'Спешл':d.menuSection||'Основное меню')+'</span><i>·</i>'+esc(hallsText(d.halls))+'</div>'+
+        '<div class="meta-line"><span class="m-sec">'+esc(d.special?'Special':d.menuSection||'Основное меню')+'</span><i>·</i>'+esc(hallsText(d.halls))+'</div>'+
         '<div class="sec-title">Как рассказать гостю</div><div class="guestText pitch">'+esc(d.pitch||'Шеф ещё не добавил презентацию.')+'</div>'+
         '<div class="sec-title">Состав</div><div class="guestText">'+esc(d.guestIngredients||'Уточни состав на кухне.')+'</div>';
       return;
     }
-    box.innerHTML='<div class="seg" id="svcModes"><button>Основное</button><button>Спешлы</button></div>'+
+    box.innerHTML='<div class="seg" id="svcModes"><button>Основное</button><button>Special</button></div>'+
       '<div class="search-wrap">'+ '<svg class="i si" viewBox="0 0 24 24">'+ICONS.search+'</svg><input class="search" type="search" placeholder="Найти блюдо или ингредиент" id="svcQ" value="'+esc(svc.q)+'"></div>'+
       '<div class="chips" id="venues"></div><div class="svcTools"><select aria-label="Категория" id="category"></select><button id="reloadService">Обновить</button></div><div id="dishList"></div>';
     var modes=$('svcModes').children;
@@ -1846,7 +1847,7 @@ function renderWaiter(){
           return '<div class="group-head"><span>'+esc(g)+'</span><span>'+items.length+'</span></div><div class="guestList">'+items.map(function(d){
             return '<button data-dish="'+esc(d.id)+'">'+servicePicture(d,false)+'<span>'+esc(d.name)+'<small>'+esc(hallsText(d.halls))+'</small></span>'+ic('chev')+'</button>';
           }).join('')+'</div>';
-        }).join('')||emptyBox(svc.q?'Ничего не нашлось':svc.special?'Спешлов пока нет':'Нет блюд','Попробуй другой зал или раздел');
+        }).join('')||emptyBox(svc.q?'Ничего не нашлось':svc.special?'Special пока нет':'Нет блюд','Попробуй другой зал или раздел');
       }
       $('svcQ').oninput=function(){svc.q=this.value;draw();};
       draw();

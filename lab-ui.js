@@ -44,7 +44,7 @@ function renderLab(id){
         field('Заметки и корректировки',area('notes',d.notes))+field('Идея или ссылка на референс',area('reference',d.reference))+
         '<div class="labPics"></div>'+field('Фото проб и референсы · до 4','<input type="file" id="labFiles" accept="image/*" multiple>')+
         '<h2>Куда пойдёт ТТК</h2>'+field('Цех',select('section',Core.SECTIONS,d.section))+
-        '<div id="labVenue">'+field('Меню',select('menu',['Основное','Спешлы'],d.special?'Спешлы':'Основное'))+
+        '<div id="labVenue">'+field('Меню',select('menu',['Основное','Special'],d.special?'Special':'Основное'))+
         field('Категория','<input list="labCategories" name="menuSection" value="'+esc(d.menuSection)+'"><datalist id="labCategories">'+options(Core.MENU_ORDER)+'</datalist>')+
         Core.HALLS.map(h=>'<label class="labHall"><input type="checkbox" name="hall" value="'+esc(h)+'" '+(d.halls.split(',').includes(h)?'checked':'')+'>'+esc(h)+'</label>').join('')+'</div></fieldset>'+
         '<div class="save-bar">'+(res.created?btn('Открыть ТТК','primary'):btn(v<last?'Сохранить как новую версию':'Сохранить версию','primary')+(last&&v===last&&d.status==='Утверждено'?btn('Создать ТТК','labPublish'):''))+'</div></form>';
@@ -84,7 +84,7 @@ function renderLab(id){
         if(publish&&(dirty||!confirm('Создать ТТК из версии № '+last+'? Карта появится у поваров. История останется в отработках.')))return;
         const data={};
         ['name','status','yield','yieldUnit','tech','notes','reference','section','menuSection'].forEach(k=>data[k]=val(k));
-        data.type=val('type')==='ПФ'?'pf':'dish';data.special=val('menu')==='Спешлы';data.photos=existing;
+        data.type=val('type')==='ПФ'?'pf':'dish';data.special=val('menu')==='Special';data.photos=existing;
         data.halls=Array.from(form.querySelectorAll('[name=hall]:checked')).map(b=>b.value).join(',');
         data.rows=Array.from(form.querySelectorAll('.labRow')).map(row=>{
           const get=k=>row.querySelector('[name='+k+']').value;
