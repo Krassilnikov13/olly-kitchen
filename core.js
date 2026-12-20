@@ -1,0 +1,405 @@
+/*
+ * Olly Kitchen — общая логика.
+ * Один и тот же код работает в двух местах:
+ *   1) в Google Apps Script (сборка apps-script/Code.gs = core.js + apps-script/server.gs);
+ *   2) в браузере в демо-режиме (index.html подключает core.js и хранит данные на телефоне).
+ * Здесь нет ничего про Google: только правила — кто что видит, как сохраняется карта,
+ * как пишется журнал. Хранилище передаётся снаружи как db = { get(t), set(t, rows), add(t, row) }.
+ */
+var Core = (function () {
+
+  var TABLES = {
+    users: ['name', 'pin', 'role', 'active'],
+    cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
+            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy'],
+    rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
+    log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
+    views: ['time', 'user', 'cardId', 'cardName']
+  };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры' };
+
+  var SECTIONS = ['Горячий цех', 'Холодный цех'];
+  var HALLS = ['Olly', 'London Prime'];
+  var UNITS = ['г', 'кг', 'мл', 'л', 'шт', 'порц'];
+
+  // Меню кухни (Olly + London Prime) — стартовый список блюд, пока без состава.
+  // [раздел меню, блюдо, цех: Г/Х, залы: O / L / OL]
+  var MENU = [
+    ['Завтраки', 'Гранола с йогуртом и свежими ягодами', 'Х', 'O'],
+    ['Завтраки', 'Рисовая каша с манго', 'Г', 'O'],
+    ['Завтраки', 'Овсяная каша с малиновым кули', 'Г', 'O'],
+    ['Завтраки', 'Картофельные драники со сметаной и красной икрой', 'Г', 'O'],
+    ['Завтраки', 'Тост с кремчизом и лососем', 'Х', 'O'],
+    ['Завтраки', 'Шакшука', 'Г', 'O'],
+    ['Завтраки', 'Сырники иримшик с клубникой', 'Г', 'OL'],
+    ['Завтраки', 'Панкейки с кремчизом и свежей клубникой', 'Г', 'O'],
+    ['Завтраки', 'Фирменный завтрак с лососем', 'Г', 'O'],
+    ['Завтраки', 'Английский завтрак', 'Г', 'O'],
+    ['Завтраки', 'Зелёный греческий завтрак с мягким яйцом и хумусом', 'Г', 'O'],
+    ['Завтраки', 'Фрэнч дог с говяжьей сосиской', 'Г', 'O'],
+    ['Завтраки', 'Французский омлет с камамбером и трюфелем', 'Г', 'O'],
+    ['Завтраки', 'Оладушки со сметаной и красной икрой', 'Г', 'O'],
+    ['Дополнительно к завтраку', 'Красная икра, 30 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Слабосолёный лосось, 40 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Авокадо половинка, 60 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Говяжьи сосиски, 1 шт.', 'Г', 'O'],
+    ['Дополнительно к завтраку', 'Колбаска гриль куриная / говяжья, 1 шт.', 'Г', 'O'],
+    ['Дополнительно к завтраку', 'Яйца на выбор, 3 шт.', 'Г', 'O'],
+    ['Дополнительно к завтраку', 'Сливочное масло, 50 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Ташкентские томаты, 100 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Свежие огурцы, 100 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Круассан, 1 шт.', 'Г', 'O'],
+    ['Дополнительно к завтраку', 'Лепёшка роти, 1 шт.', 'Г', 'O'],
+    ['Дополнительно к завтраку', 'Тартин со льном, 100 гр.', 'Х', 'O'],
+    ['Дополнительно к завтраку', 'Солодовый хлеб, 100 гр.', 'Х', 'O'],
+    ['Основные блюда', 'Бедро цыплёнка с печёным картофелем и домашним йогуртом', 'Г', 'OL'],
+    ['Основные блюда', 'Половина цыплёнка с соусом бермонте и шпинатом', 'Г', 'OL'],
+    ['Основные блюда', 'Утиная ножка конфи, печёный картофель, шпинат, вишнёвый соус', 'Г', 'OL'],
+    ['Основные блюда', 'Колбаски гриль с пюре, квашеной капустой и луковым джемом', 'Г', 'OL'],
+    ['Основные блюда', 'Бургер с говяжьей котлетой', 'Г', 'OL'],
+    ['Основные блюда', 'Жареный картофель с говяжьей вырезкой и томатным соусом', 'Г', 'OL'],
+    ['Основные блюда', 'Говяжье ребро с ризотто и муссом из пармезана', 'Г', 'OL'],
+    ['Основные блюда', 'Бефстроганов по-деревенски', 'Г', 'OL'],
+    ['Основные блюда', 'Щёки телячьи с картофельным пюре и куриным жу', 'Г', 'OL'],
+    ['Основные блюда', 'Шатобриан с перечным соусом и картошкой пай', 'Г', 'OL'],
+    ['Основные блюда', 'Филе миньон с картофельным пюре и шпинатом', 'Г', 'OL'],
+    ['Основные блюда', 'Рибай на кости с соусом сальса Верде, зелёной аджикой и куриным жу', 'Г', 'OL'],
+    ['Основные блюда', 'Сибас в соусе аква пацца', 'Г', 'OL'],
+    ['Основные блюда', 'Филе лосося с зелёными овощами, шпинатом и соусом берблан', 'Г', 'OL'],
+    ['Основные блюда', 'Римская пицца пепперони', 'Г', 'O'],
+    ['Паста', 'Спагетти Aglio e Olio', 'Г', 'O'],
+    ['Паста', 'Фетучини с куриным филе и грибами', 'Г', 'O'],
+    ['Паста', 'Спагетти в томатном соусе с бураттой', 'Г', 'O'],
+    ['Паста', 'Казарече с телячьими щёчками и муссом из пармезана', 'Г', 'O'],
+    ['Паста', 'Спагетти с вонголе', 'Г', 'O'],
+    ['Детям', 'Паста в сливочном соусе', 'Г', 'O'],
+    ['Детям', 'Чизбургер', 'Г', 'O'],
+    ['Салаты и закуски', 'Зелёный салат', 'Х', 'OL'],
+    ['Салаты и закуски', 'Тарелка свежих овощей', 'Х', 'OL'],
+    ['Салаты и закуски', 'Нисуаз с копчёным тунцом', 'Х', 'OL'],
+    ['Салаты и закуски', 'Испанский с цыплёнком, томатным соусом и фисташками', 'Х', 'OL'],
+    ['Салаты и закуски', 'Греческий с фетой', 'Х', 'OL'],
+    ['Салаты и закуски', 'Хумус с ташкентскими томатами и лепёшкой роти', 'Х', 'OL'],
+    ['Салаты и закуски', 'Жая тоннато', 'Х', 'OL'],
+    ['Салаты и закуски', 'Баклажан запечённый с муссом из пармезана', 'Г', 'OL'],
+    ['Салаты и закуски', 'Буррата с ташкентскими томатами и рукколой', 'Х', 'OL'],
+    ['Салаты и закуски', 'Брускетта с креветками, ромеско и авокадо', 'Х', 'OL'],
+    ['Салаты и закуски', 'Куриные нагетсы с соусом цезарь и трюфельным муссом', 'Г', 'OL'],
+    ['Салаты и закуски', 'Сельдь с картофелем и квашеной капустой', 'Х', 'OL'],
+    ['Салаты и закуски', 'Сырное плато', 'Х', 'OL'],
+    ['Закуски к пиву', 'Креветки к пиву', 'Г', 'OL'],
+    ['Закуски к пиву', 'Куриные крылья BBQ с соусом ранч и сельдереем', 'Г', 'OL'],
+    ['Закуски к пиву', 'Фисташки', 'Х', 'OL'],
+    ['Закуски к пиву', 'Чечил', 'Х', 'OL'],
+    ['Закуски к пиву', 'Жареный чечил', 'Г', 'OL'],
+    ['Закуски к пиву', 'Колбаски хворост', 'Г', 'OL'],
+    ['Закуски к пиву', 'Бородинские гарлики с чесноком и пармезаном', 'Г', 'OL'],
+    ['Суп', 'Куриный бульон с домашней лапшой', 'Г', 'O'],
+    ['Суп', 'Шин Рамён Olly', 'Г', 'O'],
+    ['Суп', 'Том ям с морепродуктами', 'Г', 'O'],
+    ['Сеты на компанию', 'Мясной сет', 'Г', 'OL'],
+    ['Сеты на компанию', 'Рыбный сет', 'Г', 'OL'],
+    ['Сеты на компанию', 'Баварская классика', 'Г', 'L'],
+    ['Сеты на компанию', 'Брецель и колбаски', 'Г', 'L'],
+    ['Сеты на компанию', 'Колбаски фри', 'Г', 'L'],
+    ['Гарниры', 'Хрустящий картофель', 'Г', 'OL'],
+    ['Гарниры', 'Картофель фри с пармезаном', 'Г', 'OL'],
+    ['Гарниры', 'Батат фри с мятым авокадо', 'Г', 'OL'],
+    ['Гарниры', 'Овощи на гриле', 'Г', 'OL'],
+    ['Гарниры', 'Кабачки с брокколи, эдомаме и шпинатом', 'Г', 'OL'],
+    ['Гарниры', 'Кукуруза на гриле', 'Г', 'OL'],
+    ['Десерты', 'Тирамису', 'Х', 'OL'],
+    ['Десерты', 'Штрудель', 'Г', 'OL'],
+    ['Десерты', 'Шоколадный фондан с жидким центром', 'Г', 'OL'],
+    ['Десерты', 'Баскский чизкейк', 'Х', 'OL'],
+    ['Десерты', 'Мороженое в ассортименте', 'Х', 'OL'],
+    ['Десерты', 'Свежая клубника с ванильным мороженым', 'Х', 'OL']
+  ];
+  var MENU_ORDER = [];
+  MENU.forEach(function (m) { if (MENU_ORDER.indexOf(m[0]) < 0) MENU_ORDER.push(m[0]); });
+
+  // ---------- мелочи ----------
+  function str(v) { return v == null ? '' : String(v).trim(); }
+  function num(v) {
+    if (v === '' || v == null) return '';
+    var n = parseFloat(String(v).replace(',', '.').replace(/\s/g, ''));
+    return isFinite(n) ? Math.round(n * 1000) / 1000 : '';
+  }
+  function nowIso() { return new Date().toISOString(); }
+  function newId(p) { return (p || 'c') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function low(s) { return str(s).toLowerCase().replace(/ё/g, 'е'); }
+  function fail(code, message) { return { error: code, message: message }; }
+
+  function role(v) {
+    v = low(v).replace(/[\s_-]/g, '');
+    if (v === 'admin' || v === 'админ') return 'admin';
+    if (v === 'sous' || v === 'сушеф') return 'sous';
+    if (v === 'waiter' || v === 'официант') return 'waiter';
+    return 'cook';
+  }
+  function canEdit(u) { return !!u && (u.role === 'admin' || u.role === 'sous'); }
+  function isActive(v) { v = low(v); return v === '' || v === 'да' || v === 'true' || v === '1' || v === 'yes'; }
+
+  function users(db) {
+    return db.get('users').filter(function (u) { return str(u.name); }).map(function (u) {
+      return { name: str(u.name), pin: str(u.pin), role: role(u.role), active: isActive(u.active) };
+    });
+  }
+  function findUser(db, name) {
+    name = str(name);
+    var list = users(db);
+    for (var i = 0; i < list.length; i++) if (list[i].name === name && list[i].active) return list[i];
+    return null;
+  }
+  function listUserNames(db) {
+    return users(db).filter(function (u) { return u.active && u.pin; }).map(function (u) { return u.name; });
+  }
+
+  // ---------- чтение ----------
+  function index(db, user) {
+    var me = { name: user.name, role: user.role };
+    if (user.role === 'waiter') return { cards: [], me: me, canEdit: false };
+    var edit = canEdit(user);
+    var rows = db.get('rows');
+    var ing = {};
+    rows.forEach(function (r) { (ing[r.cardId] = ing[r.cardId] || []).push(str(r.name)); });
+    var cards = db.get('cards').filter(function (c) { return edit || !c.deleted; }).map(function (c) {
+      return {
+        id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
+        menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
+        photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
+      };
+    });
+    var res = { cards: cards, me: me, canEdit: edit, menuOrder: MENU_ORDER };
+    if (edit) {
+      var seen = {};
+      rows.forEach(function (r) {
+        if (str(r.refCardId)) return;
+        var k = low(r.name);
+        if (k && !seen[k]) seen[k] = { name: str(r.name), unit: str(r.unit) || 'г' };
+      });
+      res.ingredients = Object.keys(seen).map(function (k) { return seen[k]; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); });
+    }
+    return res;
+  }
+
+  function card(db, user, id) {
+    if (user.role === 'waiter') return fail('forbidden', 'Нет доступа');
+    var edit = canEdit(user);
+    var cards = db.get('cards');
+    var byId = {};
+    cards.forEach(function (c) { byId[c.id] = c; });
+    var c = byId[id];
+    if (!c || (c.deleted && !edit)) return fail('not_found', 'Карта не найдена');
+    var all = db.get('rows');
+    var rows = all.filter(function (r) { return r.cardId === id; })
+      .sort(function (a, b) { return (num(a.pos) || 0) - (num(b.pos) || 0); })
+      .map(function (r) {
+        var o = { refCardId: str(r.refCardId), name: str(r.name), unit: str(r.unit) || 'г', gross: num(r.gross), net: num(r.net), note: str(r.note) };
+        if (o.refCardId) {
+          var ref = byId[o.refCardId];
+          if (ref) o.name = str(ref.name);
+          o.refMissing = !ref || !!(ref.deleted);
+        }
+        return o;
+      });
+    var usedIds = {};
+    all.forEach(function (r) { if (r.refCardId === id) usedIds[r.cardId] = true; });
+    var usedIn = Object.keys(usedIds).map(function (k) { return byId[k]; })
+      .filter(function (x) { return x && !x.deleted; })
+      .map(function (x) { return { id: x.id, name: str(x.name), type: x.type === 'pf' ? 'pf' : 'dish' }; })
+      .sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); });
+    if (!edit) db.add('views', { time: nowIso(), user: user.name, cardId: id, cardName: str(c.name) });
+    return {
+      card: {
+        id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
+        menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
+        tech: c.tech == null ? '' : String(c.tech), photoId: str(c.photoId), iikoCode: str(c.iikoCode),
+        deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy)
+      },
+      rows: rows,
+      usedIn: usedIn
+    };
+  }
+
+  // ---------- запись ----------
+  function rowKey(r) { return r.refCardId ? 'pf:' + r.refCardId : 'i:' + low(r.name); }
+  function fmtQty(r) {
+    var parts = [];
+    if (r.gross !== '') parts.push('бр ' + r.gross);
+    if (r.net !== '') parts.push('нт ' + r.net);
+    return parts.length ? parts.join('/') + ' ' + (r.unit || '') : '';
+  }
+
+  function diff(old, oldRows, c, newRows) {
+    if (!old) return 'Новая карта, строк в составе: ' + newRows.length;
+    var d = [];
+    function f(label, a, b) { if (str(a) !== str(b)) d.push(label + ': ' + (str(a) || '—') + ' → ' + (str(b) || '—')); }
+    f('Название', old.name, c.name);
+    f('Тип', old.type === 'pf' ? 'ПФ' : 'Блюдо', c.type === 'pf' ? 'ПФ' : 'Блюдо');
+    f('Цех', old.section, c.section);
+    f('Раздел меню', old.menuSection, c.menuSection);
+    f('Залы', old.halls, c.halls);
+    if (str(num(old.yield)) + str(old.yieldUnit) !== str(c.yield) + str(c.yieldUnit)) {
+      d.push('Выход: ' + (str(num(old.yield)) || '—') + ' ' + str(old.yieldUnit) + ' → ' + (str(c.yield) || '—') + ' ' + c.yieldUnit);
+    }
+    if (str(old.tech) !== str(c.tech)) d.push('Технология изменена');
+    var om = {}, nm = {};
+    oldRows.forEach(function (r) { om[rowKey(r)] = r; });
+    newRows.forEach(function (r) { nm[rowKey(r)] = r; });
+    newRows.forEach(function (r) {
+      var o = om[rowKey(r)];
+      if (!o) d.push('+ ' + r.name + (fmtQty(r) ? ' ' + fmtQty(r) : ''));
+      else {
+        var oq = fmtQty({ gross: num(o.gross), net: num(o.net), unit: str(o.unit) || 'г' }), nq = fmtQty(r);
+        if (oq !== nq) d.push(r.name + ': ' + (oq || '—') + ' → ' + (nq || '—'));
+      }
+    });
+    oldRows.forEach(function (r) { if (!nm[rowKey(r)]) d.push('− ' + str(r.name)); });
+    var s = d.join('; ');
+    return s.length > 1500 ? s.slice(0, 1500) + '…' : s;
+  }
+
+  function save(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'Редактировать может только шеф или су-шеф');
+    p = p || {};
+    var inC = p.card || {};
+    var name = str(inC.name);
+    if (!name) return fail('bad', 'Нужно название');
+    var type = inC.type === 'pf' ? 'pf' : 'dish';
+    var cards = db.get('cards');
+    var id = str(inC.id);
+    var isNew = !id;
+    if (isNew) id = newId('c');
+    var old = null, oldIdx = -1;
+    for (var i = 0; i < cards.length; i++) if (cards[i].id === id) { old = cards[i]; oldIdx = i; }
+    if (!isNew && !old) return fail('not_found', 'Карта не найдена — возможно, её удалили');
+    for (var j = 0; j < cards.length; j++) {
+      var o = cards[j];
+      if (o.id !== id && !o.deleted && low(o.name) === low(name) && (o.type === 'pf' ? 'pf' : 'dish') === type) {
+        return fail('dup', (type === 'pf' ? 'ПФ' : 'Блюдо') + ' с таким названием уже есть');
+      }
+    }
+    var halls = str(inC.halls).split(',').map(str).filter(function (h) { return HALLS.indexOf(h) >= 0; }).join(',');
+    var now = nowIso();
+    var c = {
+      id: id, type: type, name: name,
+      section: SECTIONS.indexOf(str(inC.section)) >= 0 ? str(inC.section) : '',
+      menuSection: type === 'dish' ? str(inC.menuSection) : '',
+      halls: type === 'dish' ? halls : '',
+      yield: num(inC.yield), yieldUnit: UNITS.indexOf(str(inC.yieldUnit)) >= 0 ? str(inC.yieldUnit) : 'г',
+      tech: String(inC.tech == null ? '' : inC.tech).replace(/\s+$/, ''),
+      photoId: old ? str(old.photoId) : '',
+      iikoCode: old ? str(old.iikoCode) : str(inC.iikoCode),
+      deleted: old ? str(old.deleted) : '',
+      createdAt: old ? str(old.createdAt) : now,
+      updatedAt: now, updatedBy: user.name
+    };
+    var byId = {};
+    cards.forEach(function (x) { byId[x.id] = x; });
+    var newRows = [];
+    var src = p.rows || [];
+    for (var k = 0; k < src.length; k++) {
+      var r = src[k] || {};
+      var ref = str(r.refCardId);
+      var row = { id: newId('r'), cardId: id, pos: newRows.length + 1, refCardId: ref, name: str(r.name),
+                  unit: UNITS.indexOf(str(r.unit)) >= 0 ? str(r.unit) : 'г', gross: num(r.gross), net: num(r.net), note: str(r.note) };
+      if (ref) {
+        if (ref === id) return fail('cycle', 'ПФ не может входить сам в себя');
+        var rc = byId[ref];
+        if (!rc) return fail('bad', 'ПФ «' + row.name + '» не найден — возможно, его удалили');
+        row.name = str(rc.name);
+      }
+      if (!row.name) continue;
+      newRows.push(row);
+    }
+    var all = db.get('rows');
+    var others = all.filter(function (r) { return r.cardId !== id; });
+    var oldRows = all.filter(function (r) { return r.cardId === id; });
+    // защита от кольца: А входит в Б, Б входит в А
+    var edges = {};
+    others.concat(newRows).forEach(function (r) {
+      if (r.refCardId) (edges[r.cardId] = edges[r.cardId] || []).push(r.refCardId);
+    });
+    var seen = {}, stack = (edges[id] || []).slice();
+    while (stack.length) {
+      var n = stack.pop();
+      if (n === id) return fail('cycle', 'Получается кольцо: один из ПФ в составе сам содержит эту карту');
+      if (seen[n]) continue;
+      seen[n] = true;
+      (edges[n] || []).forEach(function (m) { stack.push(m); });
+    }
+    var details = diff(old, oldRows, c, newRows);
+    if (old) cards[oldIdx] = c; else cards.push(c);
+    db.set('cards', cards);
+    db.set('rows', others.concat(newRows));
+    db.add('log', { time: now, user: user.name, cardId: id, cardName: name, action: isNew ? 'Создана' : 'Изменена', details: details });
+    return { ok: true, id: id };
+  }
+
+  function setDeleted(db, user, id, del) {
+    if (!canEdit(user)) return fail('forbidden', 'Нет прав');
+    var cards = db.get('cards');
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].id === id) {
+        cards[i].deleted = del ? nowIso() : '';
+        cards[i].updatedAt = nowIso(); cards[i].updatedBy = user.name;
+        db.set('cards', cards);
+        db.add('log', { time: nowIso(), user: user.name, cardId: id, cardName: str(cards[i].name), action: del ? 'Удалена в корзину' : 'Восстановлена', details: '' });
+        return { ok: true };
+      }
+    }
+    return fail('not_found', 'Карта не найдена');
+  }
+
+  // Возвращает старый photoId, чтобы сервер убрал старый файл
+  function setPhoto(db, user, id, photoId) {
+    if (!canEdit(user)) return fail('forbidden', 'Нет прав');
+    var cards = db.get('cards');
+    for (var i = 0; i < cards.length; i++) {
+      if (cards[i].id === id) {
+        var prev = str(cards[i].photoId);
+        cards[i].photoId = photoId || '';
+        cards[i].updatedAt = nowIso(); cards[i].updatedBy = user.name;
+        db.set('cards', cards);
+        db.add('log', { time: nowIso(), user: user.name, cardId: id, cardName: str(cards[i].name), action: photoId ? (prev ? 'Фото заменено' : 'Фото добавлено') : 'Фото удалено', details: '' });
+        return { ok: true, oldPhotoId: prev };
+      }
+    }
+    return fail('not_found', 'Карта не найдена');
+  }
+
+  function getLog(db, user) {
+    if (!canEdit(user)) return fail('forbidden', 'Нет прав');
+    return { log: db.get('log').slice(-400).reverse() };
+  }
+  function getViews(db, user) {
+    if (user.role !== 'admin') return fail('forbidden', 'Только для шефа');
+    return { views: db.get('views').slice(-3000).reverse() };
+  }
+
+  // Стартовое наполнение: блюда из меню, без состава
+  function seedMenu(db) {
+    var cards = db.get('cards');
+    if (cards.length) return 0;
+    var now = nowIso();
+    MENU.forEach(function (m, i) {
+      var halls = [];
+      if (m[3].indexOf('O') >= 0) halls.push('Olly');
+      if (m[3].indexOf('L') >= 0) halls.push('London Prime');
+      cards.push({ id: 'm' + (i + 1), type: 'dish', name: m[1], section: m[2] === 'Х' ? 'Холодный цех' : 'Горячий цех',
+        menuSection: m[0], halls: halls.join(','), yield: '', yieldUnit: 'г', tech: '', photoId: '', iikoCode: '',
+        deleted: '', createdAt: now, updatedAt: now, updatedBy: 'меню' });
+    });
+    db.set('cards', cards);
+    return MENU.length;
+  }
+
+  return {
+    TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames,
+    index: index, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
+    getLog: getLog, getViews: getViews, seedMenu: seedMenu
+  };
+})();

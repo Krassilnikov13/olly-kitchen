@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Olly Kitchen</title>
+<meta name="apple-mobile-web-app-title" content="Olly Kitchen">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="Olly Kitchen">
+<meta name="theme-color" content="#2CAE6C">
+<meta name="robots" content="noindex, nofollow">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-512.png">
+<style>
+  :root{
+    --brand:#2CAE6C; --accent:#1F9A5B; --accent-soft:#E7F6EE;
+    --bg:#FFFFFF; --card:#F6F4F3; --line:#E8E6E4; --field:#DCDDE3;
+    --ink:#222326; --ink-soft:#80838A; --warn:#B3492F; --warn-soft:#FBEBE7;
+    --pf:#8A4FA6; --pf-soft:#F1E8F6; --cold:#2F7FB0; --cold-soft:#E6F1F8; --hot:#C4602A; --hot-soft:#FBEDE4;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{background:var(--brand); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; -webkit-font-smoothing:antialiased; overscroll-behavior-y:contain; min-height:100vh;}
+  #root{max-width:560px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; background:var(--bg);}
+  /* рецептуры нельзя выделить и скопировать (поля ввода — можно) */
+  body.protect #root{-webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
+  body.protect input, body.protect textarea{-webkit-user-select:text; user-select:text;}
+  @media print{ body{display:none !important;} }
+
+  /* ---------- ШАПКА ---------- */
+  .sticky-top{position:sticky; top:0; z-index:20; background:var(--brand); padding-top:env(safe-area-inset-top);}
+  .sticky-top::after{content:''; display:block; height:18px; background:var(--bg); border-radius:22px 22px 0 0; margin-top:8px;}
+  .topbar{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px 2px; color:#fff;}
+  .brand-row{display:flex; align-items:center; gap:9px; min-width:0;}
+  .brand-mark{width:26px; height:26px; border-radius:7px; box-shadow:0 0 0 2px rgba(255,255,255,.35); flex:0 0 auto;}
+  .topbar h1{margin:0; font-size:20px; font-weight:900; letter-spacing:.025em; text-transform:uppercase; color:#fff; white-space:nowrap;}
+  .topbar .title{font-size:17px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .who-row{display:flex; align-items:center; gap:10px; flex:0 0 auto;}
+  .who-row .who{font-size:13px; color:#fff; opacity:.9; white-space:nowrap; max-width:140px; overflow:hidden; text-overflow:ellipsis;}
+  .hbtn{border:none; background:rgba(255,255,255,.16); color:#fff; height:32px; min-width:32px; padding:0 10px; border-radius:16px; font-size:15px; font-weight:800; cursor:pointer;}
+  .hbtn.back{font-size:24px; line-height:30px; padding:0 10px 2px 8px;}
+  .linkbtn{border:none; background:none; color:#fff; font-size:13px; text-decoration:underline; padding:4px 0; cursor:pointer;}
+  nav.tabs{display:flex; gap:4px; padding:6px 12px 0; overflow-x:auto; scrollbar-width:none;}
+  nav.tabs::-webkit-scrollbar{display:none;}
+  nav.tabs button{flex:1 0 auto; min-height:40px; padding:8px 6px; border:none; background:transparent; color:rgba(255,255,255,.78); font-size:13.5px; font-weight:750; border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap;}
+  nav.tabs button.active{color:#fff; border-bottom-color:#fff;}
+  nav.tabs .n{opacity:.7; font-weight:600; margin-left:3px;}
+  .demo-bar{background:#FFF3DF; color:#8A5A12; font-size:12.5px; font-weight:650; padding:8px 14px; text-align:center;}
+
+  main{flex:1; padding:2px 14px 110px;}
+
+  /* ---------- ПОИСК, ЧИПЫ, СПИСКИ ---------- */
+  .search-wrap{position:relative; margin-bottom:10px;}
+  input.search{width:100%; min-height:46px; padding:12px 38px 12px 40px; border-radius:14px; border:1px solid var(--field); background:var(--bg); font-size:16px; color:var(--ink);}
+  .search-wrap svg{position:absolute; left:13px; top:50%; transform:translateY(-50%); opacity:.45;}
+  .search-clear{position:absolute; right:8px; top:50%; transform:translateY(-50%); border:none; background:var(--card); width:26px; height:26px; border-radius:50%; color:var(--ink-soft); font-size:15px; cursor:pointer;}
+  .chips{display:flex; gap:7px; overflow-x:auto; padding-bottom:8px; margin-bottom:4px; scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto; padding:8px 13px; border-radius:999px; font-size:13px; font-weight:650; background:var(--card); border:none; color:var(--ink); cursor:pointer; white-space:nowrap;}
+  .chip.active{background:var(--brand); color:#fff;}
+  .group-head{display:flex; justify-content:space-between; align-items:baseline; margin:16px 2px 7px; font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft);}
+  .group-head:first-child{margin-top:6px;}
+  .item-list{display:flex; flex-direction:column; gap:7px;}
+  .item-row{display:flex; align-items:center; gap:11px; background:var(--card); border-radius:16px; padding:10px 12px; min-height:58px; cursor:pointer;}
+  .item-row:active{transform:scale(.99);}
+  .thumb{width:44px; height:44px; border-radius:11px; object-fit:cover; background:#ECE9E7; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:#B9B6B3; font-size:18px; overflow:hidden;}
+  .thumb img{width:100%; height:100%; object-fit:cover; display:block;}
+  .item-main{display:flex; flex-direction:column; gap:4px; min-width:0; flex:1;}
+  .item-name{font-size:15px; font-weight:750; letter-spacing:-.01em; line-height:1.25;}
+  .item-meta{display:flex; gap:5px; flex-wrap:wrap; align-items:center;}
+  .item-sub{font-size:12px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .chev{color:#A0A3AA; font-size:24px; flex:0 0 auto;}
+  .badge{font-size:10.5px; font-weight:750; padding:2px 6px; border-radius:6px; white-space:nowrap;}
+  .badge.pf{background:var(--pf-soft); color:var(--pf);}
+  .badge.hot{background:var(--hot-soft); color:var(--hot);}
+  .badge.cold{background:var(--cold-soft); color:var(--cold);}
+  .badge.hall{background:#ECEAE7; color:#5F6268;}
+  .badge.empty{background:#FFF3DF; color:#A66B12;}
+  .badge.del{background:var(--warn-soft); color:var(--warn);}
+  .empty-state{text-align:center; padding:40px 20px; color:var(--ink-soft); font-size:14px;}
+  .empty-state .big{font-size:34px; margin-bottom:8px;}
+  .loading{display:flex; align-items:center; justify-content:center; padding:60px 0; color:var(--ink-soft); font-size:14px;}
+  .float-add{position:fixed; right:max(20px, calc(50vw - 260px)); bottom:calc(24px + env(safe-area-inset-bottom)); width:56px; height:56px; border-radius:50%; background:var(--brand); color:#fff; border:none; font-size:30px; line-height:1; box-shadow:0 8px 20px rgba(21,136,88,.3); cursor:pointer; z-index:15;}
+
+  /* ---------- КАРТА ---------- */
+  .photo-box{position:relative; margin:0 0 14px;}
+  .photo{width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:18px; background:var(--card); display:block;}
+  .photo-empty{width:100%; aspect-ratio:16/7; border-radius:18px; background:var(--card); display:flex; align-items:center; justify-content:center; color:#B3B0AD; font-size:14px; flex-direction:column; gap:6px;}
+  .photo-empty .ic{font-size:30px;}
+  .photo-actions{display:flex; gap:8px; margin-top:8px;}
+  .photo-actions .btn{flex:1; min-height:40px; font-size:13.5px; padding:9px;}
+  .card-title{font-size:22px; font-weight:850; letter-spacing:-.015em; line-height:1.2; margin:0 0 8px;}
+  .card-badges{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px;}
+  .card-badges .badge{font-size:12px; padding:4px 9px; border-radius:8px;}
+  .props{background:var(--card); border-radius:16px; padding:2px 14px; margin-bottom:14px;}
+  .props .pr{display:flex; justify-content:space-between; gap:10px; padding:10px 0; font-size:14.5px; border-top:1px solid var(--line);}
+  .props .pr:first-child{border-top:none;}
+  .props .pr span:first-child{color:var(--ink-soft);}
+  .props .pr span:last-child{font-weight:750; text-align:right;}
+  .scale-row{display:flex; align-items:center; gap:8px; background:var(--accent-soft); border-radius:16px; padding:10px 12px; margin-bottom:14px; font-size:14px; flex-wrap:wrap;}
+  .scale-row label{font-weight:750; color:var(--accent);}
+  .scale-row input{width:96px; min-height:38px; border-radius:10px; border:1px solid var(--field); font-size:16px; font-weight:750; text-align:center; padding:6px; background:#fff;}
+  .scale-row .x{font-weight:800; color:var(--accent); margin-left:auto;}
+  .scale-row .reset{border:none; background:none; color:var(--ink-soft); text-decoration:underline; font-size:13px; cursor:pointer;}
+  .sec-title{font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); margin:18px 2px 8px; display:flex; justify-content:space-between;}
+  table.comp{width:100%; border-collapse:collapse; font-size:14.5px;}
+  table.comp th{font-size:11.5px; font-weight:750; color:var(--ink-soft); text-align:right; padding:0 6px 6px; text-transform:uppercase; letter-spacing:.02em;}
+  table.comp th:first-child{text-align:left; padding-left:0;}
+  table.comp td{padding:10px 6px; border-top:1px solid var(--line); text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; vertical-align:top;}
+  table.comp td:first-child{text-align:left; white-space:normal; padding-left:0; font-weight:650;}
+  table.comp td .u{color:var(--ink-soft); font-weight:500; font-size:12.5px;}
+  table.comp tr.ref td:first-child{color:var(--pf); cursor:pointer;}
+  table.comp tr.ref td:first-child::after{content:' ›'; font-weight:800;}
+  table.comp tr.ref.missing td:first-child{color:var(--warn); cursor:default;}
+  table.comp tr.ref.missing td:first-child::after{content:' (удалён)'; font-weight:600; font-size:12px;}
+  table.comp tr.total td{font-weight:850; border-top:2px solid var(--ink);}
+  table.comp .note{display:block; font-weight:500; font-size:12.5px; color:var(--ink-soft); margin-top:2px;}
+  .tech{white-space:pre-wrap; font-size:15px; line-height:1.5; background:var(--card); border-radius:16px; padding:13px 14px;}
+  .used-in{display:flex; flex-wrap:wrap; gap:7px;}
+  .used-in button{border:none; background:var(--card); color:var(--ink); font-size:13.5px; font-weight:700; padding:9px 12px; border-radius:12px; cursor:pointer; text-align:left;}
+  .edit-info{font-size:12px; color:var(--ink-soft); margin-top:18px; text-align:center;}
+  .card-actions{display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;}
+  .card-actions .btn{flex:1 1 30%;}
+  .deleted-bar{background:var(--warn-soft); color:var(--warn); border-radius:14px; padding:11px 13px; font-weight:700; font-size:14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:8px;}
+
+  /* водяной знак: имя и время — любой скриншот подписан */
+  .wm{position:fixed; inset:0; pointer-events:none; z-index:40; background-repeat:repeat;}
+  #shield{position:fixed; inset:0; z-index:100; background:var(--brand); display:none; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:18px;}
+  #shield.on{display:flex;}
+
+  /* ---------- РЕДАКТОР ---------- */
+  .field{margin-bottom:14px;}
+  .field > label{display:block; font-size:12px; font-weight:750; color:var(--ink-soft); margin-bottom:6px; text-transform:uppercase; letter-spacing:.025em;}
+  .field input[type=text], .field input[type=number], .field select, .field textarea, .inp{width:100%; min-height:46px; padding:11px 13px; border-radius:12px; border:1px solid var(--field); font-size:16px; background:var(--bg); color:var(--ink); font-family:inherit;}
+  .field textarea{min-height:150px; line-height:1.45; resize:vertical;}
+  .inp:focus, .field input:focus, .field textarea:focus, .field select:focus{outline:none; border-color:var(--brand);}
+  .two{display:flex; gap:8px;}
+  .two > *{flex:1;}
+  .two .narrow{flex:0 0 100px;}
+  .seg{display:flex; gap:7px; flex-wrap:wrap;}
+  .seg button{flex:1 1 auto; padding:11px 10px; border-radius:11px; border:1.5px solid var(--field); background:var(--bg); font-size:14px; font-weight:750; color:var(--ink-soft); cursor:pointer;}
+  .seg button.sel{border-color:var(--brand); color:#fff; background:var(--brand);}
+  .ed-row{background:var(--card); border-radius:14px; padding:10px; margin-bottom:8px;}
+  .ed-row.pfrow{background:var(--pf-soft);}
+  .ed-top{display:flex; gap:6px; align-items:center; margin-bottom:8px;}
+  .ed-top .inp{min-height:42px; padding:9px 11px; font-weight:700;}
+  .ed-top .pfname{flex:1; font-weight:800; color:var(--pf); font-size:15px; padding:4px 2px;}
+  .ed-top .pfname small{font-weight:700; font-size:11px; opacity:.8;}
+  .ed-nums{display:flex; gap:6px; align-items:flex-end;}
+  .ed-nums > div{flex:1; min-width:0;}
+  .ed-nums label{display:block; font-size:10.5px; font-weight:750; color:var(--ink-soft); text-transform:uppercase; margin:0 0 3px 2px;}
+  .ed-nums .inp{min-height:40px; padding:8px 9px; text-align:center; font-weight:750;}
+  .ed-nums select.inp{text-align:left; padding:8px 6px;}
+  .ed-ctrl{display:flex; gap:4px; flex:0 0 auto;}
+  .ibtn{width:34px; height:34px; border-radius:10px; border:none; background:#fff; color:var(--ink-soft); font-size:16px; font-weight:800; cursor:pointer; flex:0 0 auto;}
+  .ibtn.x{color:var(--warn); background:var(--warn-soft);}
+  .ibtn:disabled{opacity:.35;}
+  .add-row{display:flex; gap:8px; margin:4px 0 6px;}
+  .add-row .btn{flex:1;}
+  .save-bar{position:sticky; bottom:0; background:linear-gradient(rgba(255,255,255,0), #fff 30%); padding:18px 0 calc(14px + env(safe-area-inset-bottom)); display:flex; gap:8px; z-index:10;}
+  .ac-list{background:#fff; border:1px solid var(--field); border-radius:12px; margin-top:4px; max-height:220px; overflow-y:auto;}
+  .ac-list button{display:block; width:100%; text-align:left; border:none; background:none; padding:10px 12px; font-size:15px; border-top:1px solid var(--line); cursor:pointer; color:var(--ink);}
+  .ac-list button:first-child{border-top:none;}
+  .ac-list button small{color:var(--ink-soft);}
+
+  /* ---------- ОКНА, КНОПКИ ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(20,24,20,.45); z-index:50; display:flex; align-items:flex-end; justify-content:center;}
+  .sheet{width:100%; max-width:560px; background:#fff; border-radius:20px 20px 0 0; padding:18px 16px calc(22px + env(safe-area-inset-bottom)); max-height:88vh; overflow-y:auto;}
+  .sheet h2{margin:0 0 4px; font-size:18px; font-weight:800;}
+  .sheet .sub2{color:var(--ink-soft); font-size:13.5px; margin-bottom:16px; line-height:1.4;}
+  .menu-list{display:flex; flex-direction:column; gap:7px; margin-bottom:12px;}
+  .menu-list button{border:none; background:var(--card); border-radius:14px; padding:14px; font-size:15.5px; font-weight:700; text-align:left; color:var(--ink); cursor:pointer;}
+  .actions{display:flex; gap:10px;}
+  .btn{flex:1; min-height:46px; padding:12px 14px; border-radius:14px; border:none; font-size:15px; font-weight:800; cursor:pointer; font-family:inherit;}
+  .btn.primary{background:var(--brand); color:#fff;}
+  .btn.ghost{background:var(--card); color:var(--ink);}
+  .btn.danger{background:var(--warn-soft); color:var(--warn);}
+  .btn.pfb{background:var(--pf-soft); color:var(--pf);}
+  .btn:disabled{opacity:.5;}
+  .toast{position:fixed; bottom:calc(90px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:11px 18px; border-radius:999px; font-size:13.5px; font-weight:600; z-index:120; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; text-align:center;}
+  .toast.show{opacity:1;}
+
+  /* ---------- ЖУРНАЛ / ПРОСМОТРЫ ---------- */
+  .log-item{background:var(--card); border-radius:14px; padding:11px 13px; margin-bottom:7px;}
+  .log-item .top{display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--ink-soft); margin-bottom:3px;}
+  .log-item .what{font-size:14.5px; font-weight:750;}
+  .log-item .what a{color:var(--accent); text-decoration:none; cursor:pointer;}
+  .log-item .det{font-size:13px; color:#55585E; margin-top:4px; line-height:1.4;}
+  .stat-row{display:flex; justify-content:space-between; gap:8px; background:var(--card); border-radius:14px; padding:12px 13px; margin-bottom:7px; font-size:14.5px;}
+  .stat-row b{font-weight:850;}
+  .stat-row.hot b{color:var(--warn);}
+
+  /* ---------- ВХОД ---------- */
+  .login-head{background:var(--brand); padding:calc(34px + env(safe-area-inset-top)) 18px 40px; color:#fff;}
+  .login-head .brand-row{gap:10px;}
+  .login-head .brand-mark{width:32px; height:32px; border-radius:9px;}
+  .login-head h1{margin:0; font-size:28px; font-weight:900; letter-spacing:.03em; text-transform:uppercase;}
+  .login-head .rule{display:block; width:38px; height:3px; border-radius:2px; margin-top:8px; background:#fff; opacity:.8;}
+  .login-head .sub{font-size:13px; margin-top:4px; opacity:.9;}
+  .login-wrap{background:var(--bg); border-radius:24px 24px 0 0; margin-top:-22px; padding:28px 18px 40px; position:relative; flex:1;}
+  .login-wrap h2{margin:0 0 4px; font-size:22px; font-weight:900;}
+  .login-wrap .hint{color:var(--ink-soft); font-size:14px; margin-bottom:18px; line-height:1.4;}
+  .login-users{display:flex; flex-direction:column; gap:8px; margin-bottom:18px;}
+  .login-user{padding:14px 16px; border-radius:14px; border:1px solid transparent; background:var(--card); font-size:16px; font-weight:700; text-align:left; color:var(--ink); cursor:pointer;}
+  .login-user.sel{border-color:var(--accent); background:var(--accent-soft); color:var(--accent);}
+  .login-pin{width:100%; font-size:28px; font-weight:800; text-align:center; letter-spacing:.4em; padding:12px; border-radius:12px; border:1px solid var(--field); background:#fff; color:var(--ink); margin-bottom:12px;}
+  .login-err{color:var(--warn); font-size:14px; font-weight:700; min-height:20px; margin-bottom:10px;}
+  .login-wrap .btn{width:100%;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="shield">Olly Kitchen</div>
+<div class="toast" id="toast"></div>
+<script src="core.js"></script>
+<script>
+/* =====================================================================
+   НАСТРОЙКА
+   EXEC_URL — адрес веб-приложения Apps Script (Развернуть → Веб-приложение).
+   Пока он пустой, приложение работает в ДЕМО-режиме: данные хранятся
+   только на этом телефоне, можно спокойно всё пробовать.
+   ===================================================================== */
+var APP_NAME = 'Olly Kitchen';
+var EXEC_URL = '';
+var DEMO = !EXEC_URL;
+
+/* ---------- мелочи ---------- */
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function low(s){ return String(s||'').toLowerCase().replace(/ё/g,'е'); }
+function $(id){ return document.getElementById(id); }
+function fmtNum(n){
+  if(n===''||n==null||isNaN(n)) return '';
+  n = Number(n);
+  var d = Math.abs(n) < 10 ? 3 : (Math.abs(n) < 100 ? 2 : 1);
+  return n.toLocaleString('ru-RU', {maximumFractionDigits:d});
+}
+function fmtTime(iso){
+  if(!iso) return '';
+  var d = new Date(iso); if(isNaN(d)) return String(iso);
+  var p = function(x){ return String(x).padStart(2,'0'); };
+  return p(d.getDate())+'.'+p(d.getMonth()+1)+'.'+String(d.getFullYear()).slice(2)+' '+p(d.getHours())+':'+p(d.getMinutes());
+}
+var toastTimer=null;
+function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove('show'); }, 2200); }
+function roleName(r){ return {admin:'шеф', sous:'су-шеф', cook:'повар', waiter:'официант'}[r] || r; }
+
+/* ---------- ДЕМО-СЕРВЕР (вместо Google, данные на телефоне) ---------- */
+var Demo = (function(){
+  var KEY = 'ttk_demo_v1';
+  var data = null;
+  function seed(){
+    data = { users:[
+      {name:'Вадим (шеф)', pin:'1111', role:'admin', active:'да'},
+      {name:'Су-шеф', pin:'2222', role:'sous', active:'да'},
+      {name:'Повар', pin:'3333', role:'cook', active:'да'},
+      {name:'Официант', pin:'4444', role:'waiter', active:'да'}
+    ], cards:[], rows:[], log:[], views:[] };
+    var db = makeDb();
+    Core.seedMenu(db);
+    // пример вложенных ПФ, чтобы было что посмотреть (не настоящие граммовки!)
+    var adm = {name:'Вадим (шеф)', role:'admin'};
+    var NOTE = 'ПРИМЕР ДЛЯ ДЕМО — не настоящая рецептура.\n\n';
+    var bul = Core.save(db, adm, {card:{type:'pf', name:'Бульон куриный тёмный', section:'Горячий цех', yield:5, yieldUnit:'л', tech:NOTE+'1. Каркасы обжарить в духовке при 200° до тёмно-золотого цвета.\n2. Залить холодной водой, довести до кипения, снять пену.\n3. Добавить овощи, варить 6 часов на слабом огне.\n4. Процедить.'},
+      rows:[{name:'Каркас куриный', gross:4000, net:4000, unit:'г'},{name:'Лук репчатый', gross:600, net:500, unit:'г'},{name:'Морковь', gross:500, net:400, unit:'г'},{name:'Сельдерей стебель', gross:200, net:180, unit:'г'},{name:'Вода', gross:8, net:8, unit:'л'}]}).id;
+    var zhu = Core.save(db, adm, {card:{type:'pf', name:'Куриный жу', section:'Горячий цех', yield:1, yieldUnit:'л', tech:NOTE+'1. Бульон уварить в 5 раз.\n2. Добавить масло, монтировать.\n3. Соль по вкусу.'},
+      rows:[{refCardId:bul, name:'Бульон куриный тёмный', gross:5, net:5, unit:'л'},{name:'Масло сливочное 82%', gross:100, net:100, unit:'г'},{name:'Соль', gross:5, net:5, unit:'г', note:'по вкусу'}]}).id;
+    var pure = Core.save(db, adm, {card:{type:'pf', name:'Картофельное пюре', section:'Горячий цех', yield:1000, yieldUnit:'г', tech:NOTE+'1. Картофель отварить в подсоленной воде.\n2. Протереть, добавить горячие сливки и масло.'},
+      rows:[{name:'Картофель', gross:1000, net:800, unit:'г'},{name:'Сливки 33%', gross:200, net:200, unit:'мл'},{name:'Масло сливочное 82%', gross:80, net:80, unit:'г'},{name:'Соль', gross:8, net:8, unit:'г'}]}).id;
+    var cards = db.get('cards');
+    var shoki = cards.filter(function(c){ return c.name.indexOf('Щёки телячьи')===0; })[0];
+    Core.save(db, adm, {card:{id:shoki.id, type:'dish', name:shoki.name, section:shoki.section, menuSection:shoki.menuSection, halls:shoki.halls, yield:420, yieldUnit:'г', tech:NOTE+'1. Щёки томлёные (су-вид) разогреть в жу.\n2. На тарелку: пюре, щёки, полить жу.\n3. Украсить микрозеленью.'},
+      rows:[{name:'Щёки телячьи томлёные', gross:220, net:200, unit:'г'},{refCardId:pure, name:'Картофельное пюре', gross:150, net:150, unit:'г'},{refCardId:zhu, name:'Куриный жу', gross:50, net:50, unit:'мл'},{name:'Микрозелень', gross:3, net:3, unit:'г'}]});
+    data.log = [];
+    persist();
+  }
+  function makeDb(){
+    return {
+      get:function(t){ return JSON.parse(JSON.stringify(data[t]||[])); },
+      set:function(t,a){ data[t]=JSON.parse(JSON.stringify(a)); persist(); },
+      add:function(t,o){ (data[t]=data[t]||[]).push(JSON.parse(JSON.stringify(o))); persist(); }
+    };
+  }
+  function persist(){ try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch(e){} }
+  function load(){
+    if(data) return;
+    try{ data = JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){ data=null; }
+    if(!data) seed();
+  }
+  function userFromToken(db, token){
+    var name = String(token||'').replace(/^demo\./,'');
+    return Core.findUser(db, name);
+  }
+  function handle(action, p, token){
+    load();
+    var db = makeDb();
+    if(action==='listUsers') return {users: Core.listUserNames(db)};
+    if(action==='login'){
+      var u = Core.findUser(db, p.name);
+      if(!u || u.pin!==String(p.pin||'').trim()) return {error:'bad_pin', message:'Неверный PIN'};
+      return {token:'demo.'+u.name, user:{name:u.name, role:u.role}};
+    }
+    var user = userFromToken(db, token);
+    if(!user) return {error:'auth'};
+    switch(action){
+      case 'getIndex': return Core.index(db, user);
+      case 'getCard': return Core.card(db, user, String(p.id||''));
+      case 'saveCard': return Core.save(db, user, p);
+      case 'deleteCard': return Core.setDeleted(db, user, String(p.id), true);
+      case 'restoreCard': return Core.setDeleted(db, user, String(p.id), false);
+      case 'uploadPhoto':
+        if(!Core.canEdit(user)) return {error:'forbidden', message:'Нет прав'};
+        var pid = 'demo:'+Date.now().toString(36);
+        try{ localStorage.setItem('ttk_demo_photo_'+pid, p.data); }catch(e){ return {error:'bad', message:'В демо на телефоне закончилось место под фото'}; }
+        var r = Core.setPhoto(db, user, String(p.cardId), pid);
+        if(r.oldPhotoId) localStorage.removeItem('ttk_demo_photo_'+r.oldPhotoId);
+        r.photoId = pid; return r;
+      case 'removePhoto':
+        var r2 = Core.setPhoto(db, user, String(p.cardId), '');
+        if(r2.oldPhotoId) localStorage.removeItem('ttk_demo_photo_'+r2.oldPhotoId);
+        return r2;
+      case 'getLog': return Core.getLog(db, user);
+      case 'getViews': return Core.getViews(db, user);
+    }
+    return {error:'unknown', message:'Неизвестное действие'};
+  }
+  function reset(){ localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ttk_demo_photo_')===0) localStorage.removeItem(k); }); data=null; }
+  return {handle:handle, reset:reset};
+})();
+
+/* ---------- СВЯЗЬ С СЕРВЕРОМ ---------- */
+var AUTH_KEY = 'ttk_auth_v1';
+var auth = null;
+try{ auth = JSON.parse(localStorage.getItem(AUTH_KEY)||'null'); }catch(e){ auth=null; }
+function saveAuth(a){ auth=a; if(a) localStorage.setItem(AUTH_KEY, JSON.stringify(a)); else localStorage.removeItem(AUTH_KEY); }
+function me(){ return auth && auth.user ? auth.user : {name:'', role:''}; }
+function canEdit(){ return me().role==='admin' || me().role==='sous'; }
+function isAdmin(){ return me().role==='admin'; }
+
+function api(action, payload){
+  var token = auth ? auth.token : '';
+  var req;
+  if(DEMO){
+    req = new Promise(function(res){ setTimeout(function(){ res(Demo.handle(action, payload||{}, token)); }, 120); });
+  }else if(action==='listUsers'){
+    req = fetch(EXEC_URL+'?action=listUsers', {cache:'no-store'}).then(function(r){ return r.json(); });
+  }else{
+    req = fetch(EXEC_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:action, payload:payload||{}, token:token})})
+      .then(function(r){ return r.json(); });
+  }
+  return req.then(function(res){
+    if(res && res.error==='auth' && action!=='login'){ logout(); toast('Войди заново'); throw new Error('auth'); }
+    if(res && res.error) throw new Error(res.message || res.error);
+    return res;
+  }).catch(function(e){
+    if(e && e.message==='Failed to fetch') throw new Error('Нет связи — проверь интернет');
+    throw e;
+  });
+}
+
+function photoUrl(id, w){
+  if(!id) return '';
+  if(id.indexOf('demo:')===0) return localStorage.getItem('ttk_demo_photo_'+id) || '';
+  return 'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+(w||1200);
+}
+function photoFallback(img){
+  // запасной адрес Google для той же картинки
+  var id = img.getAttribute('data-pid');
+  if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
+}
+
+/* ---------- СОСТОЯНИЕ ---------- */
+var state = {
+  loading:false, index:null, ingredients:[], menuOrder:[],
+  tab: localStorage.getItem('ttk_tab') || 'hot', hall:'all', q:'',
+  cards:{},          // открытые карты (только в памяти, на телефоне не сохраняются)
+  scale:{},          // пересчёт по картам
+  edit:null, editDirty:false,
+  log:null, views:null
+};
+var TABS = [{key:'hot', label:'Горячий цех', section:'Горячий цех'}, {key:'cold', label:'Холодный цех', section:'Холодный цех'}, {key:'pf', label:'Полуфабрикаты'}];
+
+function route(){
+  var h = location.hash.replace(/^#\/?/,'');
+  var parts = h.split('/');
+  if(parts[0]==='c' && parts[1]) return {view:'card', id:decodeURIComponent(parts[1])};
+  if(parts[0]==='e' && parts[1]) return {view:'edit', id:decodeURIComponent(parts[1])};
+  if(parts[0]==='new') return {view:'edit', id:null};
+  if(parts[0]==='trash') return {view:'trash'};
+  if(parts[0]==='log') return {view:'log'};
+  if(parts[0]==='views') return {view:'views'};
+  return {view:'list'};
+}
+function go(hash){ if(location.hash===hash) render(); else location.hash = hash; }
+function back(){ if(history.length>1) history.back(); else go('#/'); }
+window.addEventListener('hashchange', function(){ render(); window.scrollTo(0,0); });
+
+/* ---------- ВХОД ---------- */
+var loginState = {users:null, name:null, pin:'', error:'', busy:false};
+function logout(){
+  saveAuth(null);
+  state.index=null; state.cards={}; state.edit=null; state.log=null; state.views=null;
+  loginState = {users:null, name:null, pin:'', error:'', busy:false};
+  if(location.hash) history.replaceState(null, '', location.pathname);
+  render();
+}
+function renderLogin(){
+  var root=$('root');
+  var html = '<div class="login-head"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt=""><h1>'+APP_NAME+'</h1></div>'+
+    '<span class="rule"></span><div class="sub">Техкарты кухни · Olly и London Prime</div></div><div class="login-wrap">';
+  html += '<h2>Кто ты?</h2>';
+  if(loginState.users===null){
+    html += '<div class="loading" style="padding:30px 0">Загрузка…</div></div>';
+    root.innerHTML = html;
+    api('listUsers').then(function(r){ loginState.users = r.users||[]; renderLogin(); })
+      .catch(function(e){ loginState.users=[]; loginState.error=e.message; renderLogin(); });
+    return;
+  }
+  if(!loginState.users.length) html += '<div class="hint">Пользователей пока нет. Шеф добавляет их в таблицу, лист «Пользователи».</div>';
+  else{
+    html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444':'')+'</div><div class="login-users">';
+    loginState.users.forEach(function(n){ html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-u="'+esc(n)+'">'+esc(n)+'</button>'; });
+    html += '</div>';
+    if(loginState.name) html += '<input type="password" inputmode="numeric" autocomplete="off" class="login-pin" id="pin" placeholder="PIN" value="'+esc(loginState.pin)+'">';
+  }
+  html += '<div class="login-err">'+esc(loginState.error)+'</div>';
+  if(loginState.name) html += '<button class="btn primary" id="loginGo" '+(loginState.busy||!loginState.pin?'disabled':'')+'>'+(loginState.busy?'Проверяю…':'Войти')+'</button>';
+  html += '</div>';
+  root.innerHTML = html;
+  root.querySelectorAll('[data-u]').forEach(function(b){ b.onclick=function(){ loginState.name=b.getAttribute('data-u'); loginState.pin=''; loginState.error=''; renderLogin(); var p=$('pin'); if(p) p.focus(); }; });
+  var pin=$('pin');
+  if(pin){
+    pin.oninput=function(){ loginState.pin=pin.value; $('loginGo').disabled = loginState.busy || !loginState.pin; };
+    pin.onkeydown=function(e){ if(e.key==='Enter') doLogin(); };
+  }
+  if($('loginGo')) $('loginGo').onclick=doLogin;
+}
+function doLogin(){
+  if(loginState.busy || !loginState.pin) return;
+  loginState.busy=true; loginState.error=''; renderLogin();
+  api('login', {name:loginState.name, pin:loginState.pin}).then(function(r){
+    saveAuth({token:r.token, user:r.user});
+    loginState = {users:null, name:null, pin:'', error:'', busy:false};
+    render();
+  }).catch(function(e){
+    loginState.busy=false; loginState.pin=''; loginState.error=e.message; renderLogin();
+    var p=$('pin'); if(p) p.focus();
+  });
+}
+
+/* ---------- ДАННЫЕ ---------- */
+function loadIndex(){
+  state.loading = true;
+  return api('getIndex').then(function(r){
+    state.index = r.cards || [];
+    state.ingredients = r.ingredients || [];
+    state.menuOrder = r.menuOrder || [];
+    if(r.me){ auth.user = r.me; saveAuth(auth); }  // роль могли поменять в таблице
+    state.loading = false;
+    render();
+  }).catch(function(e){ state.loading=false; if(e.message!=='auth'){ toast(e.message); render(); } });
+}
+function refreshAfterChange(id){
+  if(id) delete state.cards[id];
+  state.log = null;
+  return loadIndex();
+}
+function findIdx(id){ return (state.index||[]).filter(function(c){ return c.id===id; })[0]; }
+
+/* ---------- ОБЩИЕ КУСКИ ---------- */
+function header(opts){
+  var h = '<div class="sticky-top">';
+  if(DEMO) h += '<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>';
+  if(opts.back){
+    h += '<div class="topbar"><div class="brand-row"><button class="hbtn back" data-act="back" aria-label="Назад">‹</button><div class="title">'+esc(opts.title||'')+'</div></div>'+
+      (opts.right||'')+'</div>';
+  }else{
+    h += '<div class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt=""><h1>'+APP_NAME+'</h1></div>'+
+      '<div class="who-row"><span class="who">'+esc(me().name)+'</span>'+
+      (canEdit() ? '<button class="hbtn" data-act="menu" aria-label="Меню">⋯</button>' : '<button class="linkbtn" data-act="logout">Выйти</button>')+'</div></div>';
+  }
+  if(opts.tabs) h += opts.tabs;
+  return h + '</div>';
+}
+function badgesFor(c, big){
+  var b = '';
+  if(c.type==='pf') b += '<span class="badge pf">ПФ</span>';
+  if(c.section==='Горячий цех') b += '<span class="badge hot">'+(big?'Горячий цех':'Горячий')+'</span>';
+  if(c.section==='Холодный цех') b += '<span class="badge cold">'+(big?'Холодный цех':'Холодный')+'</span>';
+  if(c.type==='dish' && c.halls){
+    var hs = c.halls.split(',');
+    if(hs.length===2 && !big) b += '<span class="badge hall">Оба зала</span>';
+    else hs.forEach(function(h){ b += '<span class="badge hall">'+esc(h)+'</span>'; });
+  }
+  if(c.deleted) b += '<span class="badge del">В корзине</span>';
+  return b;
+}
+function rowHtml(c, showSub){
+  var th = c.photoId ? '<div class="thumb"><img loading="lazy" src="'+esc(photoUrl(c.photoId, 200))+'" data-pid="'+esc(c.photoId)+'" onerror="photoFallback(this)" alt=""></div>' : '<div class="thumb">'+(c.type==='pf'?'⚗︎':'🍽︎')+'</div>';
+  var sub = '';
+  if(showSub && c.menuSection) sub = c.menuSection;
+  var meta = badgesFor(c);
+  if(!c.ing && c.type==='dish') meta += '<span class="badge empty">Нет состава</span>';
+  return '<div class="item-row" data-open="'+esc(c.id)+'">'+th+'<div class="item-main"><div class="item-name">'+esc(c.name)+'</div>'+
+    '<div class="item-meta">'+meta+'</div>'+(sub?'<div class="item-sub">'+esc(sub)+'</div>':'')+'</div><span class="chev">›</span></div>';
+}
+
+/* ---------- СПИСОК ---------- */
+function renderList(){
+  var root=$('root');
+  var cards = (state.index||[]).filter(function(c){ return !c.deleted; });
+  var tabsHtml = '<nav class="tabs">'+TABS.map(function(t){
+    var n = cards.filter(function(c){ return tabMatch(c, t.key); }).length;
+    return '<button class="'+(state.tab===t.key?'active':'')+'" data-tab="'+t.key+'">'+t.label+'<span class="n">'+n+'</span></button>';
+  }).join('')+'</nav>';
+  var html = header({tabs:tabsHtml});
+  html += '<main><div class="search-wrap"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'+
+    '<input class="search" id="q" type="search" placeholder="Поиск: блюдо, ПФ, продукт" value="'+esc(state.q)+'" autocomplete="off">'+
+    (state.q?'<button class="search-clear" data-act="clearq" aria-label="Очистить">×</button>':'')+'</div>';
+  html += '<div id="listBody"></div></main>';
+  if(canEdit()) html += '<button class="float-add" data-act="new" aria-label="Новая техкарта">+</button>';
+  root.innerHTML = html;
+  renderListBody();
+  var q=$('q');
+  q.oninput=function(){
+    var had = !!state.q; state.q=q.value;
+    if(had !== !!state.q){ renderList(); var nq=$('q'); nq.focus(); nq.setSelectionRange(nq.value.length, nq.value.length); }
+    else renderListBody();
+  };
+}
+function tabMatch(c, key){
+  if(key==='pf') return c.type==='pf';
+  var t = TABS.filter(function(x){ return x.key===key; })[0];
+  return c.type==='dish' && c.section===t.section;
+}
+function searchMatch(c, words){
+  var hay = low(c.name+' '+c.menuSection+' '+c.ing);
+  for(var i=0;i<words.length;i++) if(hay.indexOf(words[i])<0) return false;
+  return true;
+}
+function renderListBody(){
+  var box=$('listBody'); if(!box) return;
+  if(state.index===null){ box.innerHTML='<div class="loading">Загрузка техкарт…</div>'; return; }
+  var cards = state.index.filter(function(c){ return !c.deleted; });
+  var html='';
+  if(state.q.trim()){
+    var words = low(state.q).split(/\s+/).filter(Boolean);
+    var res = cards.filter(function(c){ return searchMatch(c, words); });
+    var w0 = words[0];
+    res.sort(function(a,b){
+      var an = low(a.name).indexOf(w0)>=0 ? 0 : 1, bn = low(b.name).indexOf(w0)>=0 ? 0 : 1;
+      return an-bn || a.name.localeCompare(b.name,'ru');
+    });
+    html += '<div class="group-head"><span>Найдено во всех разделах</span><span>'+res.length+'</span></div>';
+    html += res.length ? '<div class="item-list">'+res.map(function(c){ return rowHtml(c, true); }).join('')+'</div>'
+      : '<div class="empty-state"><div class="big">🔍</div>Ничего не нашлось</div>';
+    box.innerHTML = html; return;
+  }
+  var list = cards.filter(function(c){ return tabMatch(c, state.tab); });
+  if(state.tab!=='pf'){
+    html += '<div class="chips">'+[['all','Все залы'],['Olly','Olly'],['London Prime','London Prime']].map(function(h){
+      return '<button class="chip'+(state.hall===h[0]?' active':'')+'" data-hall="'+h[0]+'">'+h[1]+'</button>';
+    }).join('')+'</div>';
+    if(state.hall!=='all') list = list.filter(function(c){ return (c.halls||'').split(',').indexOf(state.hall)>=0; });
+    var groups = {}, order = state.menuOrder.slice();
+    list.forEach(function(c){ var g=c.menuSection||'Без раздела'; (groups[g]=groups[g]||[]).push(c); if(order.indexOf(g)<0) order.push(g); });
+    order.forEach(function(g){
+      if(!groups[g]) return;
+      html += '<div class="group-head"><span>'+esc(g)+'</span><span>'+groups[g].length+'</span></div><div class="item-list">'+groups[g].map(function(c){ return rowHtml(c); }).join('')+'</div>';
+    });
+  }else{
+    list.sort(function(a,b){ return a.name.localeCompare(b.name,'ru'); });
+    html += list.length ? '<div class="item-list" style="margin-top:6px">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>' : '';
+  }
+  if(!list.length) html += '<div class="empty-state"><div class="big">📋</div>'+(state.tab==='pf'?'ПФ пока нет.'+(canEdit()?'<br>Нажми «+», чтобы создать.':''):'Здесь пока пусто')+'</div>';
+  box.innerHTML = html;
+}
+
+/* ---------- КАРТА ---------- */
+function loadCard(id){
+  return api('getCard', {id:id}).then(function(r){ state.cards[id]=r; render(); })
+    .catch(function(e){ if(e.message!=='auth'){ state.cards[id]={error:e.message}; render(); } });
+}
+function renderCard(id){
+  var root=$('root');
+  var data = state.cards[id];
+  var idx = findIdx(id);
+  var title = data && data.card ? data.card.name : (idx ? idx.name : 'Техкарта');
+  var html = header({back:true, title: data && data.card && data.card.type==='pf' ? 'Полуфабрикат' : 'Техкарта'});
+  html += '<main>';
+  if(!data){ html += '<div class="loading">Открываю «'+esc(title)+'»…</div></main>'; root.innerHTML=html; loadCard(id); return; }
+  if(data.error){ html += '<div class="empty-state"><div class="big">⚠︎</div>'+esc(data.error)+'</div></main>'; root.innerHTML=html; delete state.cards[id]; return; }
+  var c = data.card, rows = data.rows;
+  if(c.deleted) html += '<div class="deleted-bar"><span>Карта в корзине</span><button class="btn primary" style="flex:0 0 auto;min-height:36px;padding:6px 14px" data-act="restore" data-id="'+esc(c.id)+'">Восстановить</button></div>';
+  // фото
+  html += '<div class="photo-box">';
+  if(c.photoId) html += '<img class="photo" src="'+esc(photoUrl(c.photoId))+'" data-pid="'+esc(c.photoId)+'" onerror="photoFallback(this)" alt="">';
+  else if(canEdit()) html += '<div class="photo-empty"><span class="ic">📷</span>Фото пока нет</div>';
+  if(canEdit()){
+    html += '<div class="photo-actions"><button class="btn ghost" data-act="photo">'+(c.photoId?'Заменить фото':'Добавить фото')+'</button>'+
+      (c.photoId?'<button class="btn ghost" data-act="rmphoto">Убрать фото</button>':'')+'</div>'+
+      '<input type="file" accept="image/*" id="photoInput" style="display:none">';
+  }
+  html += '</div>';
+  html += '<h2 class="card-title">'+esc(c.name)+'</h2><div class="card-badges">'+badgesFor(c, true)+'</div>';
+  // свойства
+  html += '<div class="props">';
+  html += '<div class="pr"><span>Выход</span><span>'+(c.yield!==''?fmtNum(c.yield)+' '+esc(c.yieldUnit):'не указан')+'</span></div>';
+  if(c.type==='dish' && c.menuSection) html += '<div class="pr"><span>Раздел меню</span><span>'+esc(c.menuSection)+'</span></div>';
+  html += '</div>';
+  // пересчёт
+  var sc = state.scale[id] || '';
+  var factor = 1;
+  if(rows.length){
+    if(c.type==='pf' && c.yield){
+      if(sc && Number(sc)>0) factor = Number(sc)/Number(c.yield);
+      html += '<div class="scale-row"><label for="scale">Нужно приготовить</label><input id="scale" type="number" inputmode="decimal" min="0" step="any" placeholder="'+esc(fmtNum(c.yield))+'" value="'+esc(sc)+'"><span>'+esc(c.yieldUnit)+'</span>'+
+        '<span class="x" id="scaleX">'+(factor!==1?'× '+fmtNum(factor):'')+'</span></div>';
+    }else if(c.type==='dish'){
+      if(sc && Number(sc)>0) factor = Number(sc);
+      html += '<div class="scale-row"><label for="scale">Порций</label><input id="scale" type="number" inputmode="decimal" min="0" step="any" placeholder="1" value="'+esc(sc)+'"><span class="x" id="scaleX">'+(factor!==1?'× '+fmtNum(factor):'')+'</span></div>';
+    }
+  }
+  // состав
+  html += '<div class="sec-title"><span>Состав</span><span>'+rows.length+' поз.</span></div>';
+  if(!rows.length) html += '<div class="empty-state" style="padding:20px">Состав пока не заполнен'+(canEdit()?'<br>Нажми «Редактировать»':'')+'</div>';
+  else html += '<div id="compBox">'+compTable(rows, factor)+'</div>';
+  // технология
+  if(c.tech) html += '<div class="sec-title"><span>Технология</span></div><div class="tech">'+esc(c.tech)+'</div>';
+  // входит в
+  if(data.usedIn && data.usedIn.length){
+    html += '<div class="sec-title"><span>Входит в</span><span>'+data.usedIn.length+'</span></div><div class="used-in">'+
+      data.usedIn.map(function(u){ return '<button data-open="'+esc(u.id)+'">'+(u.type==='pf'?'<span class="badge pf">ПФ</span> ':'')+esc(u.name)+'</button>'; }).join('')+'</div>';
+  }
+  if(canEdit()){
+    html += '<div class="card-actions"><button class="btn primary" data-act="edit" data-id="'+esc(c.id)+'">Редактировать</button>'+
+      '<button class="btn ghost" data-act="copy" data-id="'+esc(c.id)+'">Копия</button>'+
+      (c.deleted?'':'<button class="btn danger" data-act="delete" data-id="'+esc(c.id)+'">Удалить</button>')+'</div>';
+    if(c.updatedAt) html += '<div class="edit-info">Изменено '+esc(fmtTime(c.updatedAt))+(c.updatedBy?' · '+esc(c.updatedBy):'')+'</div>';
+  }
+  html += '</main>';
+  if(!canEdit()) html += '<div class="wm" id="wm"></div>';
+  root.innerHTML = html;
+  if($('wm')) $('wm').style.backgroundImage = watermark();
+  var s=$('scale');
+  if(s) s.oninput=function(){
+    state.scale[id]=s.value;
+    var f=1;
+    if(s.value && Number(s.value)>0) f = c.type==='pf' ? Number(s.value)/Number(c.yield) : Number(s.value);
+    $('compBox').innerHTML = compTable(rows, f);
+    $('scaleX').textContent = f!==1 ? '× '+fmtNum(f) : '';
+  };
+  var pi=$('photoInput');
+  if(pi) pi.onchange=function(){ if(pi.files && pi.files[0]) uploadPhoto(c.id, pi.files[0]); };
+}
+function compTable(rows, f){
+  var showGross = rows.some(function(r){ return r.gross!=='' && r.gross!==r.net; });
+  var h = '<table class="comp"><thead><tr><th>Продукт</th>'+(showGross?'<th>Брутто</th>':'')+'<th>'+(showGross?'Нетто':'Кол-во')+'</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var cls = r.refCardId ? 'ref'+(r.refMissing?' missing':'') : '';
+    var cell = function(v){ return v==='' ? '—' : fmtNum(v*f)+' <span class="u">'+esc(r.unit)+'</span>'; };
+    var netV = r.net!=='' ? r.net : r.gross;
+    h += '<tr class="'+cls+'"'+(r.refCardId && !r.refMissing?' data-open="'+esc(r.refCardId)+'"':'')+'><td>'+esc(r.name)+(r.note?'<span class="note">'+esc(r.note)+'</span>':'')+'</td>'+
+      (showGross?'<td>'+cell(r.gross)+'</td>':'')+'<td>'+cell(netV)+'</td></tr>';
+  });
+  return h+'</tbody></table>';
+}
+var wmCache = {};
+function watermark(){
+  var d = new Date(), p=function(x){ return String(x).padStart(2,'0'); };
+  var txt = me().name+' · '+p(d.getDate())+'.'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes());
+  if(wmCache[txt]) return wmCache[txt];
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="260" height="170"><text x="10" y="110" transform="rotate(-28 130 85)" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="rgba(31,42,34,0.13)">'+
+    txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</text></svg>';
+  return (wmCache[txt] = 'url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'")');
+}
+
+/* ---------- ФОТО ---------- */
+function compressImage(file){
+  return new Promise(function(resolve, reject){
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var max = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max/Math.max(w,h));
+      var cv = document.createElement('canvas'); cv.width = Math.round(w*k); cv.height = Math.round(h*k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); reject(new Error('Не получилось открыть фото')); };
+    img.src = url;
+  });
+}
+function uploadPhoto(cardId, file){
+  toast('Загружаю фото…');
+  compressImage(file).then(function(data){ return api('uploadPhoto', {cardId:cardId, data:data}); })
+    .then(function(){ toast('Фото сохранено'); return refreshAfterChange(cardId); })
+    .catch(function(e){ toast(e.message); });
+}
+
+/* ---------- РЕДАКТОР ---------- */
+var rowSeq = 0;
+// state.edit.key: 'new' или 'e:ID' — к какому экрану относится черновик
+function editFromCard(data, copy){
+  var c = data.card;
+  return {
+    key: copy ? 'new' : 'e:'+c.id,
+    id: copy ? null : c.id, type:c.type, name: copy ? c.name+' (копия)' : c.name, section:c.section, menuSection:c.menuSection,
+    halls: c.halls ? c.halls.split(',') : [], yield: c.yield, yieldUnit: c.yieldUnit||'г', tech: c.tech,
+    rows: data.rows.map(function(r){ return {k:++rowSeq, refCardId:r.refCardId, name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })
+  };
+}
+function ensureEdit(id){
+  var key = id ? 'e:'+id : 'new';
+  if(state.edit && state.edit.key===key) return;
+  state.editDirty = false;
+  if(!id){
+    var tab = state.tab;
+    state.edit = {key:'new', id:null, type: tab==='pf'?'pf':'dish', name:'', section: tab==='cold'?'Холодный цех':'Горячий цех', menuSection:'', halls:['Olly','London Prime'], yield:'', yieldUnit:'г', tech:'', rows:[]};
+    return;
+  }
+  if(state.cards[id] && state.cards[id].card){ state.edit = editFromCard(state.cards[id], false); return; }
+  state.edit = {key:key, loading:true};
+  api('getCard', {id:id}).then(function(r){ state.cards[id]=r; state.edit=null; render(); })
+    .catch(function(e){ toast(e.message); state.edit=null; back(); });
+}
+function renderEdit(id){
+  var root=$('root');
+  ensureEdit(id);
+  var e = state.edit;
+  if(e.loading){ root.innerHTML = header({back:true, title:'Редактирование'})+'<main><div class="loading">Загрузка…</div></main>'; return; }
+  var html = header({back:true, title: e.id ? 'Редактирование' : 'Новая техкарта'});
+  html += '<main>';
+  html += '<div class="field"><label>Название</label><input type="text" id="f_name" value="'+esc(e.name)+'" placeholder="Например, Соус демиглас"></div>';
+  html += '<div class="field"><label>Что это</label><div class="seg">'+
+    '<button class="'+(e.type==='dish'?'sel':'')+'" data-type="dish">Блюдо</button><button class="'+(e.type==='pf'?'sel':'')+'" data-type="pf">Полуфабрикат</button></div></div>';
+  html += '<div class="field"><label>Цех</label><div class="seg">'+
+    Core.SECTIONS.map(function(s){ return '<button class="'+(e.section===s?'sel':'')+'" data-sec="'+esc(s)+'">'+esc(s)+'</button>'; }).join('')+
+    (e.type==='pf'?'<button class="'+(!e.section?'sel':'')+'" data-sec="">Общий</button>':'')+'</div></div>';
+  if(e.type==='dish'){
+    var secs = state.menuOrder.slice();
+    (state.index||[]).forEach(function(c){ if(c.menuSection && secs.indexOf(c.menuSection)<0) secs.push(c.menuSection); });
+    html += '<div class="field"><label>Раздел меню</label><input type="text" id="f_menu" list="menuSecs" value="'+esc(e.menuSection)+'" placeholder="Например, Основные блюда">'+
+      '<datalist id="menuSecs">'+secs.map(function(s){ return '<option value="'+esc(s)+'">'; }).join('')+'</datalist></div>';
+    html += '<div class="field"><label>Где продаётся</label><div class="seg">'+Core.HALLS.map(function(h){
+      return '<button class="'+(e.halls.indexOf(h)>=0?'sel':'')+'" data-hall-t="'+esc(h)+'">'+esc(h)+'</button>'; }).join('')+'</div></div>';
+  }
+  html += '<div class="field"><label>Выход</label><div class="two"><input type="text" inputmode="decimal" id="f_yield" value="'+esc(e.yield===''?'':String(e.yield).replace('.',','))+'" placeholder="0">'+
+    '<select class="narrow" id="f_yu">'+Core.UNITS.map(function(u){ return '<option'+(e.yieldUnit===u?' selected':'')+'>'+u+'</option>'; }).join('')+'</select></div></div>';
+  // состав
+  html += '<div class="sec-title"><span>Состав</span><span>'+e.rows.length+' поз.</span></div><div id="edRows">';
+  e.rows.forEach(function(r, i){ html += edRowHtml(r, i, e.rows.length); });
+  html += '</div>';
+  html += '<div class="add-row"><button class="btn ghost" data-act="addIng">+ Продукт</button><button class="btn pfb" data-act="addPf">+ Полуфабрикат</button></div>';
+  html += '<div class="field" style="margin-top:16px"><label>Технология приготовления</label><textarea id="f_tech" placeholder="1. …&#10;2. …">'+esc(e.tech)+'</textarea></div>';
+  html += '<div class="save-bar"><button class="btn ghost" data-act="cancelEdit">Отмена</button><button class="btn primary" data-act="saveEdit" id="saveBtn">Сохранить</button></div>';
+  html += '</main>';
+  root.innerHTML = html;
+  bindEditInputs();
+}
+function edRowHtml(r, i, n){
+  var h = '<div class="ed-row'+(r.refCardId?' pfrow':'')+'" data-k="'+r.k+'"><div class="ed-top">';
+  if(r.refCardId) h += '<div class="pfname"><small>ПФ</small> '+esc(r.name)+'</div>';
+  else h += '<div style="flex:1;position:relative"><input class="inp" type="text" data-f="name" value="'+esc(r.name)+'" placeholder="Продукт" autocomplete="off"><div class="ac" data-ac></div></div>';
+  h += '<div class="ed-ctrl"><button class="ibtn" data-mv="-1" '+(i===0?'disabled':'')+' aria-label="Выше">↑</button><button class="ibtn" data-mv="1" '+(i===n-1?'disabled':'')+' aria-label="Ниже">↓</button><button class="ibtn x" data-rm aria-label="Убрать">×</button></div></div>';
+  h += '<div class="ed-nums"><div><label>Брутто</label><input class="inp" type="text" inputmode="decimal" data-f="gross" value="'+esc(r.gross===''?'':String(r.gross).replace('.',','))+'"></div>'+
+    '<div><label>Нетто</label><input class="inp" type="text" inputmode="decimal" data-f="net" value="'+esc(r.net===''?'':String(r.net).replace('.',','))+'"></div>'+
+    '<div style="flex:0 0 78px"><label>Ед.</label><select class="inp" data-f="unit">'+Core.UNITS.map(function(u){ return '<option'+(r.unit===u?' selected':'')+'>'+u+'</option>'; }).join('')+'</select></div></div>';
+  h += '<input class="inp" type="text" data-f="note" value="'+esc(r.note||'')+'" placeholder="Примечание (необязательно)" style="margin-top:6px;min-height:36px;padding:7px 10px;font-size:14px">';
+  return h + '</div>';
+}
+function rowByK(k){ return state.edit.rows.filter(function(r){ return r.k===k; })[0]; }
+function bindEditInputs(){
+  var e = state.edit;
+  var dirty = function(){ state.editDirty = true; };
+  $('f_name').oninput = function(){ e.name=this.value; dirty(); };
+  if($('f_menu')) $('f_menu').oninput = function(){ e.menuSection=this.value; dirty(); };
+  $('f_yield').oninput = function(){ e.yield=this.value; dirty(); };
+  $('f_yu').onchange = function(){ e.yieldUnit=this.value; dirty(); };
+  $('f_tech').oninput = function(){ e.tech=this.value; dirty(); };
+  document.querySelectorAll('#edRows .ed-row').forEach(function(el){
+    var r = rowByK(Number(el.getAttribute('data-k')));
+    el.querySelectorAll('[data-f]').forEach(function(inp){
+      var f = inp.getAttribute('data-f');
+      var h = function(){
+        r[f]=inp.value; dirty();
+        if(f==='name') showAc(el, inp, r);
+        if(f==='gross' && (r.net==='' || r.net===r._autoNet)){ r.net = inp.value; r._autoNet = inp.value; var n=el.querySelector('[data-f=net]'); if(n) n.value=inp.value; }
+      };
+      inp.addEventListener(inp.tagName==='SELECT'?'change':'input', h);
+      if(f==='name') inp.addEventListener('blur', function(){ setTimeout(function(){ var ac=el.querySelector('[data-ac]'); if(ac) ac.innerHTML=''; }, 200); });
+    });
+  });
+}
+// подсказки продуктов, которые уже есть в других картах
+function showAc(el, inp, r){
+  var box = el.querySelector('[data-ac]'); if(!box) return;
+  var q = low(inp.value.trim());
+  if(q.length<2){ box.innerHTML=''; return; }
+  var hits = state.ingredients.filter(function(x){ return low(x.name).indexOf(q)>=0 && low(x.name)!==q; }).slice(0,8);
+  box.innerHTML = hits.length ? '<div class="ac-list">'+hits.map(function(x){ return '<button type="button" data-acv="'+esc(x.name)+'" data-acu="'+esc(x.unit)+'">'+esc(x.name)+' <small>'+esc(x.unit)+'</small></button>'; }).join('')+'</div>' : '';
+  box.querySelectorAll('[data-acv]').forEach(function(b){
+    b.onmousedown = function(ev){ ev.preventDefault(); };
+    b.onclick = function(){
+      r.name = b.getAttribute('data-acv'); r.unit = b.getAttribute('data-acu') || r.unit;
+      inp.value = r.name; var u = el.querySelector('[data-f=unit]'); if(u) u.value = r.unit;
+      box.innerHTML=''; state.editDirty=true;
+      var g = el.querySelector('[data-f=gross]'); if(g) g.focus();
+    };
+  });
+}
+function rerenderEditKeepScroll(){ var y=window.scrollY; renderEdit(route().id); window.scrollTo(0,y); }
+function saveEdit(){
+  var e = state.edit;
+  if(!e.name.trim()){ toast('Впиши название'); $('f_name').focus(); return; }
+  if(e.type==='dish' && !e.halls.length){ toast('Отметь хотя бы один зал'); return; }
+  var btn=$('saveBtn'); btn.disabled=true; btn.textContent='Сохраняю…';
+  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech},
+    rows: e.rows.map(function(r){ return {refCardId:r.refCardId||'', name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })};
+  api('saveCard', payload).then(function(r){
+    toast('Сохранено');
+    var id = r.id; state.edit=null; state.editDirty=false; delete state.scale[id];
+    delete state.cards[id];
+    return refreshAfterChange(id).then(function(){ location.replace('#/c/'+encodeURIComponent(id)); });
+  }).catch(function(err){ btn.disabled=false; btn.textContent='Сохранить'; toast(err.message); });
+}
+
+/* ---------- ОКНА ---------- */
+function sheet(html, onBind){
+  closeSheet();
+  var ov = document.createElement('div'); ov.className='overlay'; ov.id='ov';
+  ov.innerHTML = '<div class="sheet">'+html+'</div>';
+  ov.addEventListener('click', function(ev){ if(ev.target===ov) closeSheet(); });
+  document.body.appendChild(ov);
+  if(onBind) onBind(ov);
+  return ov;
+}
+function closeSheet(){ var ov=$('ov'); if(ov) ov.remove(); }
+function confirmSheet(title, text, okLabel, danger, onOk){
+  sheet('<h2>'+esc(title)+'</h2><div class="sub2">'+text+'</div><div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn '+(danger?'danger':'primary')+'" data-ok>'+esc(okLabel)+'</button></div>', function(ov){
+    ov.querySelector('[data-x]').onclick = closeSheet;
+    ov.querySelector('[data-ok]').onclick = function(){ closeSheet(); onOk(); };
+  });
+}
+function pfPicker(){
+  var e = state.edit;
+  var list = (state.index||[]).filter(function(c){ return c.type==='pf' && !c.deleted && c.id!==e.id; }).sort(function(a,b){ return a.name.localeCompare(b.name,'ru'); });
+  var ov = sheet('<h2>Добавить полуфабрикат</h2><div class="sub2">Выбери ПФ — в карте он будет ссылкой на свою техкарту</div>'+
+    '<input class="inp" id="pfq" type="search" placeholder="Поиск ПФ" autocomplete="off" style="margin-bottom:10px"><div class="menu-list" id="pfl"></div>'+
+    '<button class="btn ghost" style="width:100%" data-x>Закрыть</button>', function(ov){ ov.querySelector('[data-x]').onclick=closeSheet; });
+  var draw = function(){
+    var q = low($('pfq').value.trim());
+    var hits = list.filter(function(c){ return !q || low(c.name).indexOf(q)>=0; });
+    $('pfl').innerHTML = hits.length ? hits.map(function(c){ return '<button data-pf="'+esc(c.id)+'">'+esc(c.name)+(c.yield!==''?' <small style="color:var(--ink-soft)">· выход '+fmtNum(c.yield)+' '+esc(c.yieldUnit)+'</small>':'')+'</button>'; }).join('')
+      : '<div class="empty-state" style="padding:16px">'+(list.length?'Не нашлось':'ПФ пока нет. Сначала создай карту ПФ.')+'</div>';
+    $('pfl').querySelectorAll('[data-pf]').forEach(function(b){ b.onclick=function(){
+      var c = findIdx(b.getAttribute('data-pf'));
+      e.rows.push({k:++rowSeq, refCardId:c.id, name:c.name, unit: c.yieldUnit==='л'?'мл':(c.yieldUnit==='кг'?'г':(c.yieldUnit||'г')), gross:'', net:'', note:''});
+      state.editDirty=true; closeSheet(); rerenderEditKeepScroll();
+    }; });
+  };
+  $('pfq').oninput = draw; draw();
+}
+function mainMenu(){
+  var items = '<button data-m="new">＋ Новая техкарта</button><button data-m="trash">🗑 Корзина</button><button data-m="log">📝 Журнал правок</button>';
+  if(isAdmin()) items += '<button data-m="views">👁 Кто что смотрел</button>';
+  if(DEMO) items += '<button data-m="reset">↺ Сбросить демо-данные</button>';
+  items += '<button data-m="logout">Выйти ('+esc(me().name)+')</button>';
+  sheet('<h2>Меню</h2><div class="sub2">'+esc(me().name)+' · '+esc(roleName(me().role))+'</div><div class="menu-list">'+items+'</div>', function(ov){
+    ov.querySelectorAll('[data-m]').forEach(function(b){ b.onclick=function(){
+      var m=b.getAttribute('data-m'); closeSheet();
+      if(m==='new'){ state.edit=null; go('#/new'); }
+      else if(m==='trash') go('#/trash');
+      else if(m==='log'){ state.log=null; go('#/log'); }
+      else if(m==='views'){ state.views=null; go('#/views'); }
+      else if(m==='reset') confirmSheet('Сбросить демо?', 'Все изменения в демо удалятся, вернётся стартовый набор.', 'Сбросить', true, function(){ Demo.reset(); state.cards={}; loadIndex(); });
+      else if(m==='logout') logout();
+    }; });
+  });
+}
+
+/* ---------- КОРЗИНА, ЖУРНАЛ, ПРОСМОТРЫ ---------- */
+function renderTrash(){
+  var list = (state.index||[]).filter(function(c){ return c.deleted; });
+  var html = header({back:true, title:'Корзина'})+'<main>';
+  html += '<div class="sub2" style="color:var(--ink-soft);font-size:13.5px;margin:4px 2px 12px">Удалённые карты. Поварам не видны. Их можно открыть и восстановить.</div>';
+  html += list.length ? '<div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>' : '<div class="empty-state"><div class="big">🗑</div>Корзина пуста</div>';
+  $('root').innerHTML = html+'</main>';
+}
+function renderLog(){
+  var html = header({back:true, title:'Журнал правок'})+'<main>';
+  if(!state.log){
+    $('root').innerHTML = html+'<div class="loading">Загрузка…</div></main>';
+    api('getLog').then(function(r){ state.log=r.log||[]; render(); }).catch(function(e){ toast(e.message); });
+    return;
+  }
+  html += state.log.length ? state.log.map(function(l){
+    return '<div class="log-item"><div class="top"><span>'+esc(fmtTime(l.time))+'</span><span>'+esc(l.user)+'</span></div>'+
+      '<div class="what">'+esc(l.action)+': <a data-open="'+esc(l.cardId)+'">'+esc(l.cardName)+'</a></div>'+(l.details?'<div class="det">'+esc(l.details)+'</div>':'')+'</div>';
+  }).join('') : '<div class="empty-state"><div class="big">📝</div>Правок пока не было</div>';
+  $('root').innerHTML = html+'</main>';
+}
+function renderViews(){
+  var html = header({back:true, title:'Кто что смотрел'})+'<main>';
+  if(!state.views){
+    $('root').innerHTML = html+'<div class="loading">Загрузка…</div></main>';
+    api('getViews').then(function(r){ state.views=r.views||[]; render(); }).catch(function(e){ toast(e.message); });
+    return;
+  }
+  var v = state.views, now = Date.now();
+  function stats(ms){
+    var m = {};
+    v.forEach(function(x){ if(now - new Date(x.time).getTime() <= ms){ m[x.user] = m[x.user] || {n:0, cards:{}}; m[x.user].n++; m[x.user].cards[x.cardId]=1; } });
+    return Object.keys(m).map(function(k){ return {user:k, n:m[k].n, u:Object.keys(m[k].cards).length}; }).sort(function(a,b){ return b.u-a.u; });
+  }
+  var day = stats(24*3600e3), week = stats(7*24*3600e3);
+  var row = function(s, warn){ return '<div class="stat-row'+(s.u>=warn?' hot':'')+'"><span>'+esc(s.user)+'</span><span><b>'+s.u+'</b> карт · '+s.n+' откр.</span></div>'; };
+  html += '<div class="sec-title"><span>За сутки</span></div>'+(day.length?day.map(function(s){ return row(s, 30); }).join(''):'<div class="empty-state" style="padding:14px">Никто не открывал</div>');
+  html += '<div class="sec-title"><span>За неделю</span></div>'+(week.length?week.map(function(s){ return row(s, 100); }).join(''):'<div class="empty-state" style="padding:14px">Никто не открывал</div>');
+  html += '<div class="sec-title"><span>Последние открытия</span></div>';
+  html += v.slice(0,150).map(function(x){ return '<div class="log-item"><div class="top"><span>'+esc(fmtTime(x.time))+'</span><span>'+esc(x.user)+'</span></div><div class="what"><a data-open="'+esc(x.cardId)+'">'+esc(x.cardName)+'</a></div></div>'; }).join('');
+  html += '<div class="edit-info">Красным — подозрительно много карт. Повар не может открыть больше 120 карт в час.</div>';
+  $('root').innerHTML = html+'</main>';
+}
+
+function renderWaiter(){
+  $('root').innerHTML = header({})+'<main><div class="empty-state"><div class="big">🍽</div><b>Раздел для официантов скоро появится</b><br><br>Описание блюд, состав, аллергены, подача и новинки меню.</div></main>';
+}
+
+/* ---------- ГЛАВНЫЙ РЕНДЕР ---------- */
+function render(){
+  closeSheet();
+  document.body.classList.toggle('protect', !!auth && !canEdit());
+  if(!auth){ renderLogin(); return; }
+  if(me().role==='waiter'){ renderWaiter(); return; }
+  if(state.index===null && !state.loading) loadIndex();
+  var r = route();
+  if(r.view!=='edit') state.edit = null;
+  if(r.view==='card') renderCard(r.id);
+  else if(r.view==='edit' && canEdit()){
+    if(state.index===null){ $('root').innerHTML = header({back:true, title:'Редактирование'})+'<main><div class="loading">Загрузка…</div></main>'; return; }
+    renderEdit(r.id);
+  }
+  else if(r.view==='trash' && canEdit()) renderTrash();
+  else if(r.view==='log' && canEdit()) renderLog();
+  else if(r.view==='views' && isAdmin()) renderViews();
+  else renderList();
+}
+
+/* ---------- НАЖАТИЯ ---------- */
+document.addEventListener('click', function(ev){
+  var t = ev.target.closest('[data-open],[data-act],[data-tab],[data-hall],[data-type],[data-sec],[data-hall-t],[data-mv],[data-rm]');
+  if(!t || !$('root').contains(t)) return;
+  var e = state.edit;
+  if(t.hasAttribute('data-open')){ go('#/c/'+encodeURIComponent(t.getAttribute('data-open'))); return; }
+  if(t.hasAttribute('data-tab')){ state.tab=t.getAttribute('data-tab'); localStorage.setItem('ttk_tab', state.tab); renderList(); return; }
+  if(t.hasAttribute('data-hall')){ state.hall=t.getAttribute('data-hall'); renderListBody(); return; }
+  if(t.hasAttribute('data-type')){ e.type=t.getAttribute('data-type'); if(e.type==='dish' && !e.section) e.section='Горячий цех'; state.editDirty=true; rerenderEditKeepScroll(); return; }
+  if(t.hasAttribute('data-sec')){ e.section=t.getAttribute('data-sec'); state.editDirty=true; rerenderEditKeepScroll(); return; }
+  if(t.hasAttribute('data-hall-t')){ var h=t.getAttribute('data-hall-t'), i=e.halls.indexOf(h); if(i>=0) e.halls.splice(i,1); else e.halls.push(h); state.editDirty=true; rerenderEditKeepScroll(); return; }
+  if(t.hasAttribute('data-mv') || t.hasAttribute('data-rm')){
+    var k = Number(t.closest('.ed-row').getAttribute('data-k'));
+    var idx = e.rows.findIndex(function(r){ return r.k===k; });
+    if(t.hasAttribute('data-rm')) e.rows.splice(idx,1);
+    else{ var j = idx+Number(t.getAttribute('data-mv')); var tmp=e.rows[idx]; e.rows[idx]=e.rows[j]; e.rows[j]=tmp; }
+    state.editDirty=true; rerenderEditKeepScroll(); return;
+  }
+  var act = t.getAttribute('data-act'), id = t.getAttribute('data-id');
+  if(act==='back'){
+    if(route().view==='edit' && state.editDirty){ confirmSheet('Выйти без сохранения?', 'Изменения пропадут.', 'Выйти', true, function(){ state.editDirty=false; state.edit=null; back(); }); return; }
+    back();
+  }
+  else if(act==='logout') logout();
+  else if(act==='menu') mainMenu();
+  else if(act==='clearq'){ state.q=''; renderList(); }
+  else if(act==='new'){ state.edit=null; go('#/new'); }
+  else if(act==='edit'){ state.edit=null; go('#/e/'+encodeURIComponent(id)); }
+  else if(act==='copy'){ if(state.cards[id]){ state.edit = editFromCard(state.cards[id], true); state.editDirty = true; go('#/new'); } }
+  else if(act==='delete'){
+    var d = state.cards[id];
+    var used = d && d.usedIn && d.usedIn.length ? '<br><br><b style="color:var(--warn)">Этот ПФ входит в '+d.usedIn.length+' карт:</b> '+d.usedIn.map(function(u){ return esc(u.name); }).join(', ')+'. В них он будет помечен как удалённый.' : '';
+    confirmSheet('Удалить «'+(d?d.card.name:'')+'»?', 'Карта уйдёт в корзину — её можно будет восстановить.'+used, 'Удалить', true, function(){
+      api('deleteCard', {id:id}).then(function(){ toast('Удалено в корзину'); state.cards={}; return loadIndex(); }).then(function(){ back(); }).catch(function(err){ toast(err.message); });
+    });
+  }
+  else if(act==='restore'){ api('restoreCard', {id:id}).then(function(){ toast('Восстановлено'); state.cards={}; return loadIndex(); }).catch(function(err){ toast(err.message); }); }
+  else if(act==='photo'){ $('photoInput').click(); }
+  else if(act==='rmphoto'){
+    var cid = route().id;
+    confirmSheet('Убрать фото?', 'Фото удалится из карты.', 'Убрать', true, function(){
+      api('removePhoto', {cardId:cid}).then(function(){ toast('Фото убрано'); return refreshAfterChange(cid); }).catch(function(err){ toast(err.message); });
+    });
+  }
+  else if(act==='addIng'){ e.rows.push({k:++rowSeq, refCardId:'', name:'', unit:'г', gross:'', net:'', note:''}); state.editDirty=true; rerenderEditKeepScroll(); var rs=document.querySelectorAll('#edRows [data-f=name]'); if(rs.length) rs[rs.length-1].focus(); }
+  else if(act==='addPf') pfPicker();
+  else if(act==='cancelEdit'){
+    if(state.editDirty) confirmSheet('Отменить изменения?', 'Всё, что ты поменял, пропадёт.', 'Да, отменить', true, function(){ state.editDirty=false; state.edit=null; back(); });
+    else { state.edit=null; back(); }
+  }
+  else if(act==='saveEdit') saveEdit();
+});
+
+/* ---------- ЗАЩИТА РЕЦЕПТУР (для поваров) ---------- */
+document.addEventListener('contextmenu', function(e){ if(document.body.classList.contains('protect')) e.preventDefault(); });
+document.addEventListener('copy', function(e){ if(document.body.classList.contains('protect')) e.preventDefault(); });
+function shield(on){ $('shield').classList.toggle('on', on && document.body.classList.contains('protect')); }
+document.addEventListener('visibilitychange', function(){ shield(document.hidden); });
+window.addEventListener('blur', function(){ shield(true); });
+window.addEventListener('focus', function(){ shield(false); });
+window.addEventListener('pagehide', function(){ shield(true); });
+window.addEventListener('pageshow', function(){ shield(false); });
+
+render();
+</script>
+</body>
+</html>
