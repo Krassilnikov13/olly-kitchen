@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Olly+</title>
-<meta name="apple-mobile-web-app-title" content="Olly+">
+<title>Olly plus</title>
+<meta name="apple-mobile-web-app-title" content="Olly plus">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="application-name" content="Olly+">
+<meta name="application-name" content="Olly plus">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="color-scheme" content="dark">
@@ -15,8 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="apple-touch-icon" href="icon-180.png?v=widget1">
-<link rel="icon" type="image/png" href="icon-512.png?v=widget1">
+<link rel="apple-touch-icon" href="icon-180.png?v=rings1">
+<link rel="icon" type="image/png" href="icon-512.png?v=rings1">
 <style>
   /* Стиль в духе ABR+: чёрный фон, тёмные скруглённые карточки, крупные заголовки,
      плавающая нижняя панель. Цвета бренда — из иконки: оранжевый, бежевый, сливочный. */
@@ -354,8 +354,7 @@
   h1.large{font-size:28px; line-height:34px; font-weight:700; letter-spacing:-.01em;}
   .login-head h1{font-size:36px; font-weight:700; letter-spacing:-.02em; text-transform:none;}
   .me-nums b{font-size:44px; font-weight:700;}
-  .eyebrow .plus, .login-head h1 .plus{color:var(--accent);}
-  /* Olly+ — общие материалы и навигация */
+  /* Olly plus — общие материалы и навигация */
   .brand{white-space:nowrap;letter-spacing:-.035em}
   .login-head .logo,.eyebrow img{outline:1px solid #ffffff18;box-shadow:0 8px 28px #0006}
   .me-card{background:radial-gradient(ellipse at 95% 0%,#422a1c55,transparent 65%),#16171a;border-color:#ffffff1c}
@@ -379,7 +378,7 @@
   .ph-t,.cover .card-title{width:100%;background:linear-gradient(transparent,#0008 45%,#000b)}
   .ph-t{overflow-wrap:anywhere}.ph-t b{font-size:18px;line-height:1.22}.ph-t .warn{color:#ffb576}
   .ph,.cover{isolation:isolate;background:radial-gradient(ellipse at top left,#353034,#141417);box-shadow:inset 0 0 0 1px #ffffff12}
-  .no-pic:after{background:url(icon-180.png?v=widget1) center 35% / 72px no-repeat;opacity:.86;mix-blend-mode:screen}
+  .no-pic:after{background:url(icon-180.png?v=rings1) center 35% / 72px no-repeat;opacity:.86;mix-blend-mode:screen}
   .cover.no-pic:after,.single .no-pic:after{background-size:48px;background-position:50% 10%}
   .no-pic .zoom-open{display:none}
   .zoom-open{position:absolute;inset:0;z-index:3;background:none;border:none;cursor:zoom-in}
@@ -394,11 +393,22 @@
   body:has(.viewer){overflow:hidden}
   @media(prefers-reduced-motion:reduce){.tabbar:before{animation:none}}
   @media(prefers-reduced-transparency:reduce){.tabbar{background:#242528}}
+  /* Original 3125px transparent Olly artwork. Use individual regions at their native proportions. */
+  .olly-rings{display:block;flex:none;background:currentColor;
+    -webkit-mask:url(olly-brand.png) var(--pos)/var(--scale) no-repeat;
+    mask:url(olly-brand.png) var(--pos)/var(--scale) no-repeat}
+  .olly-rings{--pos:50% 31.66%;--scale:366.8% auto;width:30px;aspect-ratio:852/794;color:var(--accent)}
+  .eyebrow{min-height:28px}
+  .demo-bar + .login-head{padding-top:30px}
+  .eyebrow .who{min-width:0;overflow-wrap:anywhere;text-align:right}
+  .me-card .olly-rings{margin:0;color:var(--accent);position:absolute;right:-19px;top:50%;transform:translateY(-50%);width:164px;opacity:.6;pointer-events:none}
+  .me-card .me-nums{position:relative;z-index:1}
+  @media(max-width:360px){.me-card .olly-rings{width:116px}.demo-bar + .login-head{padding-top:18px}}
 </style>
 </head>
 <body>
 <div id="root"></div>
-<div id="shield"><img src="icon-180.png?v=widget1" alt=""></div>
+<div id="shield"><img src="icon-180.png?v=rings1" alt=""></div>
 <div class="toast" id="toast"></div>
 <script src="core.js"></script>
 <script>
@@ -408,7 +418,7 @@
    Пока он пустой, приложение работает в ДЕМО-режиме: данные хранятся
    только на этом телефоне, можно спокойно всё пробовать.
    ===================================================================== */
-var APP_NAME = 'Olly+';
+var APP_NAME = 'Olly plus';
 var EXEC_URL = '';
 var DEMO = !EXEC_URL;
 
@@ -601,7 +611,7 @@ function logout(){
 function renderLogin(){
   var root=$('root');
   var html = (DEMO?'<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>':'')+
-    '<div class="login-head"><img class="logo" src="icon-512.png?v=widget1" alt=""><h1>'+brandHtml()+'</h1>'+
+    '<div class="login-head"><img class="logo" src="icon-512.png?v=rings1" alt=""><h1>'+brandHtml()+'</h1>'+
     '<div class="sub">Техкарты кухни · Olly и London Prime</div></div><div class="login-wrap">';
   html += '<h2>Кто ты?</h2>';
   if(loginState.users===null){
@@ -682,7 +692,7 @@ var ICONS = {
   spark:'<path d="M12 2.5c.6 5.2 4.3 8.9 9.5 9.5-5.2.6-8.9 4.3-9.5 9.5-.6-5.2-4.3-8.9-9.5-9.5 5.2-.6 8.9-4.3 9.5-9.5z"/>'
 };
 function ic(name){ return '<svg class="i" viewBox="0 0 24 24">'+ICONS[name]+'</svg>'; }
-function brandHtml(){ return '<span class="brand">'+esc(APP_NAME).replace('+','<span class="plus">+</span>')+'</span>'; }
+function brandHtml(){ return '<span class="brand">Olly <span style="color:var(--accent)">plus</span></span>'; }
 function demoBar(){ return DEMO ? '<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>' : ''; }
 // экраны внутри (карта, редактор, журнал): стрелка назад и заголовок
 function header(opts){
@@ -690,7 +700,7 @@ function header(opts){
 }
 // главные экраны: крупный заголовок, как в ABR+
 function pageHead(title){
-  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=widget1" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
+  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=rings1" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
 }
 var NAV = [{key:'hot', label:'Горячий'}, {key:'cold', label:'Холодный'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
 function tabbar(active){
@@ -823,7 +833,7 @@ function renderProfile(){
   var dishes = total.length-pf;
   html += '<div class="me-card"><div class="me-nums"><div><b>'+dishes+'</b><span>'+plural(dishes,'блюдо','блюда','блюд')+'</span></div><div><b>'+pf+'</b><span>ПФ</span></div></div>'+
     '<div class="me-note">'+(canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав') : 'Роль: '+esc(roleName(u.role)))+'</div>'+
-    '<img class="me-art" alt="" src="icon-512.png?v=widget1"></div>';
+    '<span class="olly-rings" aria-hidden="true"></span></div>';
   if(canEdit()){
     var trash = (state.index||[]).filter(function(c){ return c.deleted; }).length;
     html += '<div class="menu-group">'+
