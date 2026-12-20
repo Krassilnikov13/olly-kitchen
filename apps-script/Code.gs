@@ -283,7 +283,7 @@ var Core = (function () {
   var TABLES = {
     users: ['name', 'pin', 'role', 'active'],
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
-            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch'],
+            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
     acks: ['time','user','cardId','cardName','revision','changedAt'],
@@ -593,6 +593,7 @@ var Core = (function () {
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
         special:c.special==='да',hideService:edit && c.hideService==='да',
         guestIngredients:edit?str(c.guestIngredients):'',pitch:edit?str(c.pitch):'',
+        allergens:str(c.allergens),serveTime:str(c.serveTime),
         tech: c.tech == null ? '' : String(c.tech), photoId: str(c.photoId), iikoCode: str(c.iikoCode),
         deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy), pending: needsAck(user,c,readings(db,user)), revision: str(c.revision), changedAt: str(c.changedAt)
       },
@@ -620,6 +621,8 @@ var Core = (function () {
     f('Раздел меню', old.menuSection, c.menuSection);
     if(str(old.special)!==c.special)d.push(c.special?'Перенесено в спешлы':'Возвращено в основное меню');
     if(str(old.hideService)!==c.hideService)d.push(c.hideService?'Скрыто от зала':'Открыто для зала');
+    f('Аллергены', old.allergens, c.allergens);
+    f('Время отдачи', old.serveTime, c.serveTime);
     if(str(old.pitch)!==c.pitch || str(old.guestIngredients)!==c.guestIngredients)d.push('Изменено описание для зала');
     f('Залы', old.halls, c.halls);
     if (str(num(old.yield)) + str(old.yieldUnit) !== str(c.yield) + str(c.yieldUnit)) {
@@ -677,6 +680,11 @@ var Core = (function () {
       createdAt: old ? str(old.createdAt) : now,
       updatedAt: now, updatedBy: user.name
     };
+    // аллергены и время отдачи — только у блюд
+    ['allergens','serveTime'].forEach(function(k){
+      var v=inC[k]===undefined ? (old && old[k]) : inC[k];
+      c[k]=type==='dish' ? str(v).slice(0, k==='serveTime'?20:300) : '';
+    });
     ['special','hideService','pitch','guestIngredients'].forEach(function(k){
       var value=inC[k]===undefined ? (old && old[k]) : inC[k];
       c[k]=type!=='dish'?'':(k==='special'||k==='hideService')?(value===true||value==='да'?'да':''):str(value);
@@ -820,6 +828,8 @@ var Core = (function () {
       });
       c.guestIngredients = x.type === 'dish' && ex ? str(ex.guestIngredients) : '';
       c.pitch = x.type === 'dish' && ex ? str(ex.pitch) : '';
+      c.allergens = x.type === 'dish' && ex ? str(ex.allergens) : '';
+      c.serveTime = x.type === 'dish' && ex ? str(ex.serveTime) : '';
       // версия для «Ознакомился»: меняется, только если у карты уже был состав и он поменялся
       var changed = ex && (oldRowsOf[ex.id] || []).length > 0 && signature(ex, oldRowsOf[ex.id] || []) !== signature(c, newRowsOf[x.id] || []);
       c.revision = changed ? newId('rev') : (ex ? str(ex.revision) : '');

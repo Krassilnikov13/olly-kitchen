@@ -407,6 +407,14 @@
   .item-row.off .item-name{color:var(--ink-soft);}
   .role-hint{font-size:13px; color:var(--ink-soft); margin:8px 4px 0;}
   .seg button:disabled{opacity:.35; cursor:default;}
+  .dish-info{background:var(--card);border-radius:18px;padding:4px 16px;margin:16px 0 4px}
+  .di-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:13px 0;font-size:17px}
+  .di-row+.di-row{border-top:1px solid var(--line)}
+  .di-row span{color:var(--ink-soft);white-space:nowrap}
+  .di-row b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+  .di-row .none{color:var(--ink-soft);font-weight:400}
+  .di-row.allerg b{color:var(--accent)}
+  .kitchen .di-row{font-size:20px}
   .imp-pick{display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; margin-top:4px;}
   .imp-box{background:var(--card); border-radius:16px; padding:14px 16px; margin-top:14px; display:flex; flex-direction:column; gap:6px; font-size:15px; color:var(--ink-soft);}
   .imp-box b{color:var(--ink); font-size:16px;}
@@ -1456,6 +1464,15 @@ function renderCard(id){
       scaleHtml = '<label class="lbl" for="scale">Порций</label><input id="scale" type="number" inputmode="decimal" min="0" step="any" placeholder="1" value="'+esc(sc)+'">';
     }
   }
+  if(c.type==='dish'){
+    // у блюда: выход — 1 порция, плюс время отдачи и аллергены. Пересчёт оставлен только для ПФ.
+    scaleHtml=''; factor=1;
+    var none=function(t){ return '<span class="none">'+t+'</span>'; };
+    html += '<div class="dish-info">'+
+      '<div class="di-row"><span>Выход</span><b>1 порция</b></div>'+
+      '<div class="di-row"><span>Время отдачи</span><b>'+(c.serveTime?esc(c.serveTime)+(/^\d+([.,]\d+)?$/.test(c.serveTime)?' мин':''):none('не указано'))+'</b></div>'+
+      '<div class="di-row allerg"><span>Аллергены</span><b>'+(c.allergens?esc(c.allergens):none('не указаны'))+'</b></div></div>';
+  }else
   html += '<div class="yb"><div class="yb-top"><div class="yb-y"><div class="lbl">'+(scaleHtml?'Базовый выход':'Выход')+'</div><div class="big">'+(c.yield!==''?fmtNum(c.yield)+' <small>'+esc(c.yieldUnit)+'</small>':'<span class="none">не указан</span>')+'</div></div>'+
     (scaleHtml?'<div class="yb-sc">'+scaleHtml+'<span class="x" id="scaleX">'+(factor!==1?'× '+fmtNum(factor):'')+'</span></div>':'')+'</div>'+
     (scaleHtml?quickScale():'')+
@@ -1603,6 +1620,7 @@ function editFromCard(data, copy){
     key: copy ? 'new' : 'e:'+c.id,
     id: copy ? null : c.id, type:c.type, name: copy ? c.name+' (копия)' : c.name, section:c.section, menuSection:c.menuSection,
     special:c.special,hideService:copy||c.hideService,guestIngredients:c.guestIngredients,pitch:c.pitch,
+    allergens:c.allergens||'', serveTime:c.serveTime||'',
     halls: c.halls ? c.halls.split(',') : [], yield: c.yield, yieldUnit: c.yieldUnit||'г', tech: c.tech,
     rows: data.rows.map(function(r){ return {k:++rowSeq, refCardId:r.refCardId, name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })
   };
@@ -1643,7 +1661,9 @@ function renderEdit(id){
     html += '<div class="field"><label>Где продаётся</label><div class="seg multi">'+Core.HALLS.map(function(h){
       return '<button class="'+(e.halls.indexOf(h)>=0?'sel':'')+'" data-hall-t="'+esc(h)+'">'+esc(h)+'</button>'; }).join('')+'</div></div>';
   }
-  html += '<div class="field"><label>Выход</label><div class="two"><input type="text" inputmode="decimal" id="f_yield" value="'+esc(e.yield===''?'':String(e.yield).replace('.',','))+'" placeholder="0">'+
+  if(e.type==='dish') html += '<div class="field"><label>Время отдачи, мин</label><input type="text" inputmode="numeric" id="f_serve" value="'+esc(e.serveTime||'')+'" placeholder="Например, 15"></div>'+
+    '<div class="field"><label>Аллергены</label><input type="text" id="f_allerg" value="'+esc(e.allergens||'')+'" placeholder="Например, глютен, молоко, орехи"></div>';
+  else html += '<div class="field"><label>Выход</label><div class="two"><input type="text" inputmode="decimal" id="f_yield" value="'+esc(e.yield===''?'':String(e.yield).replace('.',','))+'" placeholder="0">'+
     '<select class="narrow" id="f_yu">'+Core.UNITS.map(function(u){ return '<option'+(e.yieldUnit===u?' selected':'')+'>'+u+'</option>'; }).join('')+'</select></div></div>';
   // состав
   html += '<div class="sec-title"><span>Состав</span><span>'+e.rows.length+' поз.</span></div><div id="edRows">';
@@ -1677,8 +1697,10 @@ function bindEditInputs(){
   var dirty = function(){ state.editDirty = true; };
   $('f_name').oninput = function(){ e.name=this.value; dirty(); };
   if($('f_menu')) $('f_menu').oninput = function(){ e.menuSection=this.value; dirty(); };
-  $('f_yield').oninput = function(){ e.yield=this.value; dirty(); };
-  $('f_yu').onchange = function(){ e.yieldUnit=this.value; dirty(); };
+  if($('f_yield')){ $('f_yield').oninput = function(){ e.yield=this.value; dirty(); };
+    $('f_yu').onchange = function(){ e.yieldUnit=this.value; dirty(); }; }
+  if($('f_serve')){ $('f_serve').oninput = function(){ e.serveTime=this.value; dirty(); };
+    $('f_allerg').oninput = function(){ e.allergens=this.value; dirty(); }; }
   if($('special')){
     ['special','regular'].forEach(function(id){$(id).onclick=function(){
       e.special=id==='special';dirty();$('special').classList.toggle('sel',e.special);$('regular').classList.toggle('sel',!e.special);
@@ -1724,7 +1746,7 @@ function saveEdit(){
   if(!e.name.trim()){ toast('Впиши название'); $('f_name').focus(); return; }
   if(e.type==='dish' && !e.halls.length){ toast('Отметь хотя бы один зал'); return; }
   var btn=$('saveBtn'); btn.disabled=true; btn.textContent='Сохраняю…';
-  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech,special:!!e.special,hideService:!!e.hideService,guestIngredients:e.guestIngredients||"",pitch:e.pitch||""},
+  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech,allergens:e.allergens||'',serveTime:e.serveTime||'',special:!!e.special,hideService:!!e.hideService,guestIngredients:e.guestIngredients||"",pitch:e.pitch||""},
     rows: e.rows.map(function(r){ return {refCardId:r.refCardId||'', name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })};
   api('saveCard', payload).then(function(r){
     toast('Сохранено');
