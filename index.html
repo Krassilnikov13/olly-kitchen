@@ -953,6 +953,14 @@ function renderListBody(){
     box.innerHTML = html; return;
   }
   var list = cards.filter(function(c){ return tabMatch(c, state.tab); });
+  if(state.tab==='pf' || state.tab==='special'){
+    // спешлы: рядом блюда одного меню (Новогоднее, Christmas…), внутри — по алфавиту
+    list.sort(function(a,b){ return (state.tab==='special' ? (a.menuSection||'').localeCompare(b.menuSection||'','ru') : 0) || a.name.localeCompare(b.name,'ru'); });
+    if(!list.length) html += state.tab==='pf' ? emptyBox('ПФ пока нет', canEdit()?'Нажми «+», чтобы создать первую карту':'Шеф ещё не добавил полуфабрикаты') : emptyBox('Спешлов пока нет', canEdit()?'Нажми «+», чтобы добавить спешл':'Здесь появятся сезонные и праздничные блюда');
+    else if(state.tab==='pf') html += '<div class="group-head"><span>Все ПФ</span><span>'+list.length+'</span></div><div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>';
+    else html += '<div class="group-head"><span>Все спешлы</span><span>'+list.length+'</span></div><div class="category-items grid">'+list.map(function(c){ return miniHtml(c, true); }).join('')+'</div>';
+    box.innerHTML = html; return;
+  }
   if(state.tab!=='pf'){
     html += '<div class="chips">'+[['all','Все залы'],['Olly','Olly'],['London Prime','London Prime']].map(function(h){
       return '<button class="chip'+(state.hall===h[0]?' active':'')+'" data-hall="'+h[0]+'">'+h[1]+'</button>';
@@ -988,6 +996,15 @@ function categoryOf(c,tab){
   return ((tab==='special'||tab==='pf')?c.section:c.menuSection)||(tab==='pf'?'Общие ПФ':'Без раздела');
 }
 var categoryLayout=localStorage.getItem('olly.category.layout')==='list'?'list':'grid';
+function miniHtml(c, showHall){
+  var src=c.photoId?photoUrl(c.photoId,600):'';
+  var detail=c.type==='pf'?(c.yield!==''?'Выход '+fmtNum(c.yield)+' '+c.yieldUnit:''):(showHall?hallsText(c.halls):'');
+  var status=c.pending?'Обновлено':canEdit()&&!c.ing?'Нет состава':'';
+  return '<button class="dish-mini" data-open="'+esc(c.id)+'"><span class="dish-image'+(src?'':' no-pic')+'">'+
+    (src?'<img alt="" loading="lazy" decoding="async" src="'+esc(src)+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)">':'')+
+    '<span class="olly-rings" aria-hidden="true"></span></span><span class="dish-label"><b>'+esc(c.name)+'</b>'+
+    (detail||status?'<small>'+esc(detail)+(detail&&status?' · ':'')+(status?'<span class="warn">'+status+'</span>':'')+'</small>':'')+'</span>'+ic('chev')+'</button>';
+}
 function renderCategory(r){
   state.tab=r.tab;state.hall=r.hall;state.q='';
   var photos='<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>';
@@ -1006,15 +1023,7 @@ function renderCategory(r){
   if(state.index===null)body+='<div class="loading">Загрузка…</div>';
   else if(!list.length)body+=emptyBox('Здесь пока пусто','Вернись к категориям');
   else body+='<div class="category-caption">'+esc([TAB_TITLES[r.tab],hall,list.length+' '+plural(list.length,'позиция','позиции','позиций')].filter(Boolean).join(' · '))+'</div>';
-  body+='<div class="category-items" id="categoryItems">'+list.map(function(c){
-    var src=c.photoId?photoUrl(c.photoId,600):'';
-    var detail=c.type==='pf'?(c.yield!==''?'Выход '+fmtNum(c.yield)+' '+c.yieldUnit:''):(r.hall==='all'?hallsText(c.halls):'');
-    var status=c.pending?'Обновлено':canEdit()&&!c.ing?'Нет состава':'';
-    return '<button class="dish-mini" data-open="'+esc(c.id)+'"><span class="dish-image'+(src?'':' no-pic')+'">'+
-      (src?'<img alt="" loading="lazy" decoding="async" src="'+esc(src)+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)">':'')+
-      '<span class="olly-rings" aria-hidden="true"></span></span><span class="dish-label"><b>'+esc(c.name)+'</b>'+
-      (detail||status?'<small>'+esc(detail)+(detail&&status?' · ':'')+(status?'<span class="warn">'+status+'</span>':'')+'</small>':'')+'</span>'+ic('chev')+'</button>';
-  }).join('')+'</div></main>';
+  body+='<div class="category-items" id="categoryItems">'+list.map(function(c){ return miniHtml(c, r.hall==='all'); }).join('')+'</div></main>';
   $('root').innerHTML=body;
   document.querySelector('.category-bar .nav-back').onclick=function(){
     if(history.state&&history.state.ollyCategory)history.back();else location.replace('#/');
