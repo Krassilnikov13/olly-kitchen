@@ -695,6 +695,16 @@ function photoUrl(id, w){
   if(id.indexOf('demo:')===0) return localStorage.getItem('ttk_demo_photo_'+id) || '';
   return 'https://drive.google.com/thumbnail?id='+encodeURIComponent(id)+'&sz=w'+(w||1200);
 }
+// Фото в лентах и плитках — один размер. Как только пришёл список техкарт, загружаем их заранее
+// и держим в памяти страницы: при переключении цехов картинка берётся из памяти мгновенно.
+var LIST_PHOTO_W=800, warmPhotos={};
+function warmUpPhotos(){
+  (state.index||[]).forEach(function(c){
+    if(!c.photoId || c.deleted || warmPhotos[c.photoId]) return;
+    var img=new Image(); img.decoding='async'; img.src=photoUrl(c.photoId, LIST_PHOTO_W);
+    warmPhotos[c.photoId]=img;
+  });
+}
 function photoFallback(img){
   // запасной адрес Google для той же картинки
   var id = img.getAttribute('data-pid');
@@ -753,6 +763,7 @@ function logout(){
   kitchenMode(false);state.scale={};
   saveAuth(null);
   try{ sessionStorage.removeItem(IDX_KEY); sessionStorage.removeItem('olly_pdf_info'); }catch(e){}
+  warmPhotos={};
   state.index=null; state.cards={}; state.edit=null; state.log=null; state.views=null; state.staff=null;
   loginState = {users:null, name:null, pin:'', error:'', busy:false};
   if(location.hash) history.replaceState(null, '', location.pathname+location.search);
@@ -831,6 +842,7 @@ function restoreIndex(){
     if(!c || c.who!==idxOwner()) return;
     state.index=c.cards; state.ingredients=c.ingredients||[]; state.menuOrder=c.menuOrder||[];
     state.stale=true;   // показать сразу, но тихо обновить с сервера
+    warmUpPhotos();
   }catch(e){}
 }
 function loadIndex(){
@@ -839,6 +851,7 @@ function loadIndex(){
     state.index = r.cards || [];
     state.ingredients = r.ingredients || [];
     state.menuOrder = r.menuOrder || [];
+    warmUpPhotos();
     try{ sessionStorage.setItem(IDX_KEY, JSON.stringify({who:idxOwner(), cards:state.index, ingredients:state.ingredients, menuOrder:state.menuOrder})); }catch(e){}
     if(r.me){ auth.user = r.me; saveAuth(auth); }  // роль могли поменять в таблице
     state.loading = false;
@@ -1012,11 +1025,11 @@ function categoryOf(c,tab){
 }
 var categoryLayout=localStorage.getItem('olly.category.layout')==='list'?'list':'grid';
 function miniHtml(c, showHall){
-  var src=c.photoId?photoUrl(c.photoId,600):'';
+  var src=c.photoId?photoUrl(c.photoId,LIST_PHOTO_W):'';
   var detail=c.type==='pf'?(c.yield!==''?'Выход '+fmtNum(c.yield)+' '+c.yieldUnit:''):(showHall?hallsText(c.halls):'');
   var status=c.pending?'Обновлено':canEdit()&&!c.ing?'Нет состава':'';
   return '<button class="dish-mini" data-open="'+esc(c.id)+'"><span class="dish-image'+(src?'':' no-pic')+'">'+
-    (src?'<img alt="" loading="lazy" decoding="async" src="'+esc(src)+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)">':'')+
+    (src?'<img alt="" decoding="async" src="'+esc(src)+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)">':'')+
     '<span class="olly-rings" aria-hidden="true"></span></span><span class="dish-label"><b>'+esc(c.name)+'</b>'+
     (detail||status?'<small>'+esc(detail)+(detail&&status?' · ':'')+(status?'<span class="warn">'+status+'</span>':'')+'</small>':'')+'</span>'+ic('chev')+'</button>';
 }
@@ -1062,9 +1075,9 @@ function photoRail(items,group){
     var status=c.pending?'<span class="warn">Обновлено</span>':canEdit()&&!c.ing?'<span class="warn">Нет состава</span>':
       c.type==='pf'&&c.yield!==''?'<span>Выход '+esc(fmtNum(c.yield)+' '+c.yieldUnit)+'</span>':'';
     var hall=c.type==='dish'?hallsText(c.halls):'';
-    var src=c.photoId?photoUrl(c.photoId,900):'';
+    var src=c.photoId?photoUrl(c.photoId,LIST_PHOTO_W):'';
     return '<button type="button" class="ph'+(src?'':' no-pic')+'" data-open="'+esc(c.id)+'">'+
-      (src?'<img loading="lazy" decoding="async" src="'+esc(src)+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)" alt="">':'')+
+      (src?'<img decoding="async" src="'+esc(src)+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)" alt="">':'')+
       '<span class="olly-rings" aria-hidden="true"></span>'+
       (hall?'<span class="hall">'+esc(hall)+'</span>':'')+
       '<span class="ph-t"><b>'+esc(c.name)+'</b>'+status+'</span></button>';
