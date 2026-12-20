@@ -414,11 +414,12 @@
   .imp-box.warn b{color:var(--accent);}
   .pdfPanel button,#kitchenToggle,.steps button,#ack,#resetScale{appearance:none;border:0;color:var(--ink);background:transparent;cursor:pointer}
   .pdfPanel{background:var(--card);border-radius:18px;margin:16px 0;overflow:hidden}
-  #openPdf{display:flex;text-align:left;align-items:center;width:100%;gap:14px;padding:16px;font-size:17px}
-  #openPdf b{color:var(--accent);background:#ff812e1a;padding:14px 8px;border-radius:12px;font-size:13px}
-  #openPdf span{flex:1}
-  #pdfDate{display:block;font-size:13px;color:var(--ink-soft);margin-top:4px}
-  #pickPdf{display:block;width:100%;border-top:1px solid var(--line);color:var(--accent);height:48px;font-size:16px}
+  .pdfOpen{display:flex;text-align:left;align-items:center;width:100%;gap:14px;padding:16px;font-size:17px}
+  .pdfOpen b{color:var(--accent);background:#ff812e1a;padding:14px 8px;border-radius:12px;font-size:13px}
+  .pdfOpen span{flex:1}
+  .pdfDate{display:block;font-size:13px;color:var(--ink-soft);margin-top:4px}
+  .pdfPick{display:block;width:100%;border-top:1px solid var(--line);color:var(--accent);height:48px;font-size:16px}
+  .pdfRow+.pdfRow{border-top:1px solid var(--line)}
   .photo-menu a.btn{text-decoration:none;text-align:center;display:grid;place-items:center}
   .navbar.recipe .nav-title{padding:0;text-align:left}
   #kitchenToggle,.steps button,#ack{background:var(--card2);min-height:44px;border-radius:22px;font-weight:600}
@@ -608,7 +609,7 @@ var Demo = (function(){
     }
     return {error:'unknown', message:'Неизвестное действие'};
   }
-  function reset(){ localStorage.removeItem("olly_pdf_demo"); localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ttk_demo_photo_')===0||k.indexOf('olly_lab_')===0) localStorage.removeItem(k); }); data=null; }
+  function reset(){ localStorage.removeItem("olly_pdf_demo"); localStorage.removeItem("olly_pdf_demo_special"); localStorage.removeItem(KEY); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('ttk_demo_photo_')===0||k.indexOf('olly_lab_')===0) localStorage.removeItem(k); }); data=null; }
   return {handle:handle, reset:reset};
 })();
 
@@ -974,7 +975,7 @@ function renderProfile(){
 
 // Меню. В демо PDF хранится отдельно от рецептов и фотографий.
 function demoMenu(action,p,user){
-  var key='olly_pdf_demo';
+  var key=p.kind==='special'?'olly_pdf_demo_special':'olly_pdf_demo';
   try{
     if(action==='saveMenu'){
       if(!Core.canEdit(user))return {error:'forbidden',message:'Нет прав'};
@@ -986,30 +987,37 @@ function demoMenu(action,p,user){
     return action==='menuInfo'?{time:current.time}:current;
   }catch(e){return {error:'storage',message:'Не хватает места в демо. Попробуй PDF меньшего размера.'};}
 }
+var PDF_KINDS=[['main','Основное меню'],['special','Спешл-меню']];
 function pdfPanel(){
-  return '<div class="pdfPanel"><button id="openPdf"><b>PDF</b><span>Основное меню<small id="pdfDate">Проверяю версию…</small></span>'+ic('chev')+'</button>'+
-    (canEdit()?'<button id="pickPdf">Загрузить PDF</button><input hidden type="file" accept=".pdf,application/pdf" id="pdfInput">':'')+'</div>';
+  return '<div class="pdfPanel">'+PDF_KINDS.map(function(k){
+    return '<div class="pdfRow" data-kind="'+k[0]+'"><button class="pdfOpen"><b>PDF</b><span>'+k[1]+'<small class="pdfDate">Проверяю версию…</small></span>'+ic('chev')+'</button>'+
+      (canEdit()?'<button class="pdfPick">Загрузить PDF</button><input hidden type="file" accept=".pdf,application/pdf" class="pdfInput">':'')+'</div>';
+  }).join('')+'</div>';
 }
 function bindPdf(){
-  var btn=$('openPdf'), date=$('pdfDate'), pick=$('pickPdf'), input=$('pdfInput'), session=auth;
+  document.querySelectorAll('.pdfRow').forEach(bindPdfRow);
+}
+function bindPdfRow(row){
+  var kind=row.getAttribute('data-kind'), title=kind==='special'?'Спешл-меню':'Основное меню';
+  var btn=row.querySelector('.pdfOpen'), date=row.querySelector('.pdfDate'), pick=row.querySelector('.pdfPick'), input=row.querySelector('.pdfInput'), session=auth;
   if(!btn)return;
   var loaded=false;
   function update(info){
     loaded=true;date.textContent=info.time?'Обновлено '+fmtTime(info.time):'Пока не загружено';
     if(pick)pick.textContent=info.time?'Заменить PDF':'Загрузить PDF';
   }
-  api('menuInfo').then(function(info){if(!loaded)update(info);}).catch(function(){if(!loaded)date.textContent='Нажми, чтобы повторить';});
+  api('menuInfo',{kind:kind}).then(function(info){if(!loaded)update(info);}).catch(function(){if(!loaded)date.textContent='Нажми, чтобы повторить';});
   btn.onclick=async function(){
     btn.disabled=true;date.textContent='Загружаю меню…';
     try{
-      var info=await api('readMenu');
+      var info=await api('readMenu',{kind:kind});
       if(!btn.isConnected || auth!==session)return;
       update(info);
-      if(!info.data){if(pick)input.click();else toast('Меню пока не загружено');return;}
+      if(!info.data){if(pick)input.click();else toast(title+' пока не загружено');return;}
       var raw=atob(info.data), bytes=new Uint8Array(raw.length);
       for(var i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
       var url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
-      var ov=sheet('<h2>Основное меню</h2><div class="sub2">'+esc(date.textContent)+'</div><div class="photo-menu"><a class="btn primary" target="_blank" rel="noopener">Открыть PDF</a><button class="btn ghost">Закрыть</button></div>');
+      var ov=sheet('<h2>'+title+'</h2><div class="sub2">'+esc(date.textContent)+'</div><div class="photo-menu"><a class="btn primary" target="_blank" rel="noopener">Открыть PDF</a><button class="btn ghost">Закрыть</button></div>');
       ov.querySelector('a').href=url;
       ov.querySelector('button').onclick=closeSheet;
       ov.dispose=function(){URL.revokeObjectURL(url);};
@@ -1024,7 +1032,7 @@ function bindPdf(){
     try{
       if(await file.slice(0,5).text()!=='%PDF-' || !(await file.slice(-2048).text()).includes('%%EOF'))return toast('Проверь формат PDF');
       if(!pick.isConnected||auth!==session)return;
-      confirmSheet('Обновить меню?',esc(file.name)+' · Файл станет доступен всем сотрудникам.', 'Загрузить',false,function(){
+      confirmSheet(kind==='special'?'Обновить спешл-меню?':'Обновить основное меню?',esc(file.name)+' · Файл станет доступен всем сотрудникам.', 'Загрузить',false,function(){
         if(auth!==session||!canEdit())return;
         pick.disabled=btn.disabled=true;pick.textContent='Загружаю…';
         function failed(e){pick.disabled=btn.disabled=false;pick.textContent='Повторить загрузку';toast(e.message);}
@@ -1032,7 +1040,7 @@ function bindPdf(){
         reader.onerror=function(){failed(new Error('Не удалось прочитать PDF'));};
         reader.onload=function(){
           if(auth!==session)return;
-          api('saveMenu',{data:reader.result.split(',')[1]}).then(function(info){
+          api('saveMenu',{kind:kind,data:reader.result.split(',')[1]}).then(function(info){
             pick.disabled=btn.disabled=false;update(info);toast('Меню обновлено');
           }).catch(failed);
         };

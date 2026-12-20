@@ -52,8 +52,8 @@ function handleApi_(action, payload, token) {
       if (!user) result = { error: 'auth' };
       else if (/^lab(List|Read|Save|Photo|Publish)$/.test(action)) result = ollyLabApi_(db,user,action,payload);
       else if (action === 'ackRecipe') result = withLock_(function(){return Core.acknowledge(db,user,payload);});
-      else if (action === 'menuInfo') result = {time:menuInfo_().time || ''};
-      else if (action === 'readMenu') result = readMenu_();
+      else if (action === 'menuInfo') result = {time:menuInfo_(payload.kind).time || ''};
+      else if (action === 'readMenu') result = readMenu_(payload.kind);
       else if (action === 'saveMenu') result = withLock_(function(){return saveMenu_(user,payload);});
       else if (action === 'getService') result = Core.service(db,user);
       else if (action === 'getIndex') result = Core.index(db, user);
@@ -242,11 +242,13 @@ function replacePhoto_(db, user, cardId, newId) {
 }
 
 // Основное меню. Записываем ссылку только после создания новой копии.
-function menuInfo_(){
-  return JSON.parse(PropertiesService.getScriptProperties().getProperty('MAIN_PDF')||'{}');
+// kind: 'main' — основное меню, 'special' — спешл-меню (праздничные, сезонные)
+function menuKey_(kind){ return kind==='special' ? 'SPECIAL_PDF' : 'MAIN_PDF'; }
+function menuInfo_(kind){
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty(menuKey_(kind))||'{}');
 }
-function readMenu_(){
-  var info=menuInfo_();
+function readMenu_(kind){
+  var info=menuInfo_(kind);
   if(!info.fileId) return {};
   return {time:info.time,data:Utilities.base64Encode(DriveApp.getFileById(info.fileId).getBlob().getBytes())};
 }
@@ -261,7 +263,7 @@ function saveMenu_(user,p){
   var folder=folderId?DriveApp.getFolderById(folderId):DriveApp.createFolder('Olly plus — архив меню');
   if(!folderId)props.setProperty('MENU_FOLDER',folder.getId());
   var time=new Date().toISOString();
-  var file=folder.createFile(Utilities.newBlob(bytes,'application/pdf','Olly '+time+'.pdf'));
-  props.setProperty('MAIN_PDF', JSON.stringify({time:time,fileId:file.getId(),by:user.name}));
+  var file=folder.createFile(Utilities.newBlob(bytes,'application/pdf',(p.kind==='special'?'Olly спешл ':'Olly ')+time+'.pdf'));
+  props.setProperty(menuKey_(p.kind), JSON.stringify({time:time,fileId:file.getId(),by:user.name}));
   return {time:time};
 }
