@@ -1,5 +1,5 @@
 /*
- * Olly Kitchen — общая логика.
+ * Olly+ — общая логика.
  * Один и тот же код работает в двух местах:
  *   1) в Google Apps Script (сборка apps-script/Code.gs = core.js + apps-script/server.gs);
  *   2) в браузере в демо-режиме (index.html подключает core.js и хранит данные на телефоне).

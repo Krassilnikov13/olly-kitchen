@@ -1,7 +1,7 @@
 // СОБРАНО АВТОМАТИЧЕСКИ из core.js и apps-script/server.gs (tools/build-gs.sh). Правь исходники, не этот файл.
 
 /*
- * Olly Kitchen — серверная часть (Google Apps Script), привязана к Google-таблице.
+ * Olly+ — серверная часть (Google Apps Script), привязана к Google-таблице.
  * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры» — создаются сами.
  * Фото лежат на Google Диске в папке «Техкарты — фото» (создаётся сама).
  *
@@ -34,7 +34,7 @@ function setup() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action) return handleApi_(p.action, p, p.token);
-  return ContentService.createTextOutput('Olly Kitchen: сервер работает');
+  return ContentService.createTextOutput('Olly+: сервер работает');
 }
 
 function doPost(e) {
@@ -235,7 +235,7 @@ function replacePhoto_(db, user, cardId, newId) {
 }
 
 /*
- * Olly Kitchen — общая логика.
+ * Olly+ — общая логика.
  * Один и тот же код работает в двух местах:
  *   1) в Google Apps Script (сборка apps-script/Code.gs = core.js + apps-script/server.gs);
  *   2) в браузере в демо-режиме (index.html подключает core.js и хранит данные на телефоне).

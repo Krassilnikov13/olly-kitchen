@@ -3,15 +3,18 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Olly Kitchen</title>
-<meta name="apple-mobile-web-app-title" content="Olly Kitchen">
+<title>Olly+</title>
+<meta name="apple-mobile-web-app-title" content="Olly+">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="application-name" content="Olly Kitchen">
+<meta name="application-name" content="Olly+">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <style>
@@ -342,6 +345,19 @@
   .btn, .chip, .tabbar button, .menu-group button, .used-in button, .float-add{transition:transform var(--press), background var(--press), opacity var(--press);}
   .ph:active, .btn:active, .chip:active, .float-add:active{transform:scale(.97);}
   @media (prefers-reduced-motion: reduce){ *{transition:none !important; scroll-behavior:auto !important;} .ph:active, .btn:active, .chip:active, .float-add:active{transform:none;} }
+
+  /* ===== Шрифты: Unbounded — логотип и крупные заголовки, Onest — весь остальной текст ===== */
+  body, input, textarea, select, button{font-family:"Onest", -apple-system, system-ui, sans-serif;}
+  .eyebrow{font-family:"Unbounded", "Onest", sans-serif; font-weight:600; font-size:15px; letter-spacing:0; text-transform:none; gap:6px;}
+  .eyebrow img{margin-right:3px;}
+  .eyebrow .who{font-family:"Onest", sans-serif; font-weight:500; letter-spacing:0;}
+  h1.large{font-family:"Unbounded", "Onest", sans-serif; font-size:26px; line-height:32px; font-weight:600; letter-spacing:-.01em;}
+  .login-head h1{font-family:"Unbounded", "Onest", sans-serif; font-size:40px; font-weight:700; letter-spacing:-.01em; text-transform:none;}
+  .login-head h1 .plus, .eyebrow .plus{color:var(--accent);}
+  .me-nums b{font-family:"Unbounded", "Onest", sans-serif; font-weight:600; font-size:40px;}
+  .yb .big, .yb .big small{font-family:"Unbounded", "Onest", sans-serif; font-weight:600; font-size:27px;}
+  .group-head, .sec-title{font-weight:650;}
+  .card-title{font-weight:700; letter-spacing:-.015em;}
 </style>
 </head>
 <body>
@@ -356,7 +372,7 @@
    Пока он пустой, приложение работает в ДЕМО-режиме: данные хранятся
    только на этом телефоне, можно спокойно всё пробовать.
    ===================================================================== */
-var APP_NAME = 'Olly Kitchen';
+var APP_NAME = 'Olly+';
 var EXEC_URL = '';
 var DEMO = !EXEC_URL;
 
@@ -549,7 +565,7 @@ function logout(){
 function renderLogin(){
   var root=$('root');
   var html = (DEMO?'<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>':'')+
-    '<div class="login-head"><img class="logo" src="icon-512.png" alt=""><h1>'+APP_NAME+'</h1>'+
+    '<div class="login-head"><img class="logo" src="icon-512.png" alt=""><h1>'+brandHtml()+'</h1>'+
     '<div class="sub">Техкарты кухни · Olly и London Prime</div></div><div class="login-wrap">';
   html += '<h2>Кто ты?</h2>';
   if(loginState.users===null){
@@ -630,6 +646,7 @@ var ICONS = {
   spark:'<path d="M12 2.5c.6 5.2 4.3 8.9 9.5 9.5-5.2.6-8.9 4.3-9.5 9.5-.6-5.2-4.3-8.9-9.5-9.5 5.2-.6 8.9-4.3 9.5-9.5z"/>'
 };
 function ic(name){ return '<svg class="i" viewBox="0 0 24 24">'+ICONS[name]+'</svg>'; }
+function brandHtml(){ return esc(APP_NAME).replace('+','<span class="plus">+</span>'); }
 function demoBar(){ return DEMO ? '<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>' : ''; }
 // экраны внутри (карта, редактор, журнал): стрелка назад и заголовок
 function header(opts){
@@ -637,7 +654,7 @@ function header(opts){
 }
 // главные экраны: крупный заголовок, как в ABR+
 function pageHead(title){
-  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png" alt="">'+esc(APP_NAME)+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
+  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
 }
 var NAV = [{key:'hot', label:'Горячий'}, {key:'cold', label:'Холодный'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
 function tabbar(active){

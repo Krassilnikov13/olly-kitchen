@@ -1,5 +1,5 @@
 /*
- * Olly Kitchen — серверная часть (Google Apps Script), привязана к Google-таблице.
+ * Olly+ — серверная часть (Google Apps Script), привязана к Google-таблице.
  * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры» — создаются сами.
  * Фото лежат на Google Диске в папке «Техкарты — фото» (создаётся сама).
  *
@@ -32,7 +32,7 @@ function setup() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action) return handleApi_(p.action, p, p.token);
-  return ContentService.createTextOutput('Olly Kitchen: сервер работает');
+  return ContentService.createTextOutput('Olly+: сервер работает');
 }
 
 function doPost(e) {
