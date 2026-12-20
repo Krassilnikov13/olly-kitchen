@@ -11,12 +11,13 @@ var Core = (function () {
   var TABLES = {
     users: ['name', 'pin', 'role', 'active'],
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
-            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy'],
+            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
+    acks: ['time','user','cardId','cardName','revision','changedAt'],
     views: ['time', 'user', 'cardId', 'cardName']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -220,7 +221,46 @@ var Core = (function () {
   }
 
   // ---------- чтение ----------
+  function signature(c,rows){
+    return JSON.stringify([c.type,num(c.yield),str(c.yieldUnit),str(c.tech),
+      rows.slice().sort(function(a,b){return Number(a.pos)-Number(b.pos);}).map(function(r){
+        return [str(r.refCardId),str(r.name),num(r.gross),num(r.net),str(r.unit),str(r.note)];
+      })]);
+  }
+  function readings(db,user){
+    var seen=Object.create(null);
+    if(user.role==='cook') db.get('acks').forEach(function(a){
+      if(a.user===user.name) seen[a.cardId]=a.revision;
+    });
+    return seen;
+  }
+  function needsAck(user,c,seen){
+    return user.role==='cook' && !!c.revision && seen[c.id]!==c.revision;
+  }
+  function acknowledge(db,user,p){
+    if(user.role!=='cook')return fail('forbidden','Нет доступа');
+    var c=db.get('cards').filter(function(x){return x.id===p.id && !x.deleted;})[0];
+    if(!c || !c.revision || c.revision!==p.revision)
+      return fail('changed','Карта изменилась. Открой её заново.');
+    if(needsAck(user,c,readings(db,user))) db.add('acks',{
+      time:nowIso(),user:user.name,cardId:c.id,cardName:c.name,revision:c.revision,changedAt:c.changedAt
+    });
+    return {ok:true};
+  }
+
+  // Явный список полей для зала. Состав кухни и ПФ не читаются.
+  function service(db,user){
+    if(!canEdit(user) && (!user || user.role!=='waiter'))return fail('forbidden','Нет доступа');
+    var dishes=db.get('cards').filter(function(c){
+      return c.type==='dish' && !c.deleted && c.hideService!=='да';
+    }).map(function(c){
+      return {id:str(c.id),name:str(c.name),halls:str(c.halls),menuSection:str(c.menuSection),
+        photoId:str(c.photoId),special:c.special==='да',guestIngredients:str(c.guestIngredients),pitch:str(c.pitch)};
+    });
+    return {dishes:dishes};
+  }
   function index(db, user) {
+    var receipts=readings(db,user);
     var me = { name: user.name, role: user.role };
     if (user.role === 'waiter') return { cards: [], me: me, canEdit: false };
     var edit = canEdit(user);
@@ -231,7 +271,7 @@ var Core = (function () {
       return {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
-        photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
+        special:c.special==='да', pending: needsAck(user,c,receipts), photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
       };
     });
     var res = { cards: cards, me: me, canEdit: edit, menuOrder: MENU_ORDER };
@@ -279,8 +319,10 @@ var Core = (function () {
       card: {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
+        special:c.special==='да',hideService:edit && c.hideService==='да',
+        guestIngredients:edit?str(c.guestIngredients):'',pitch:edit?str(c.pitch):'',
         tech: c.tech == null ? '' : String(c.tech), photoId: str(c.photoId), iikoCode: str(c.iikoCode),
-        deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy)
+        deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy), pending: needsAck(user,c,readings(db,user)), revision: str(c.revision), changedAt: str(c.changedAt)
       },
       rows: rows,
       usedIn: usedIn
@@ -304,6 +346,9 @@ var Core = (function () {
     f('Тип', old.type === 'pf' ? 'ПФ' : 'Блюдо', c.type === 'pf' ? 'ПФ' : 'Блюдо');
     f('Цех', old.section, c.section);
     f('Раздел меню', old.menuSection, c.menuSection);
+    if(str(old.special)!==c.special)d.push(c.special?'Перенесено в спешлы':'Возвращено в основное меню');
+    if(str(old.hideService)!==c.hideService)d.push(c.hideService?'Скрыто от зала':'Открыто для зала');
+    if(str(old.pitch)!==c.pitch || str(old.guestIngredients)!==c.guestIngredients)d.push('Изменено описание для зала');
     f('Залы', old.halls, c.halls);
     if (str(num(old.yield)) + str(old.yieldUnit) !== str(c.yield) + str(c.yieldUnit)) {
       d.push('Выход: ' + (str(num(old.yield)) || '—') + ' ' + str(old.yieldUnit) + ' → ' + (str(c.yield) || '—') + ' ' + c.yieldUnit);
@@ -360,6 +405,10 @@ var Core = (function () {
       createdAt: old ? str(old.createdAt) : now,
       updatedAt: now, updatedBy: user.name
     };
+    ['special','hideService','pitch','guestIngredients'].forEach(function(k){
+      var value=inC[k]===undefined ? (old && old[k]) : inC[k];
+      c[k]=type!=='dish'?'':(k==='special'||k==='hideService')?(value===true||value==='да'?'да':''):str(value);
+    });
     var byId = {};
     cards.forEach(function (x) { byId[x.id] = x; });
     var newRows = [];
@@ -394,6 +443,9 @@ var Core = (function () {
       seen[n] = true;
       (edges[n] || []).forEach(function (m) { stack.push(m); });
     }
+    var changed = old && signature(old,oldRows)!==signature(c,newRows);
+    c.revision=changed ? newId('rev') : (old && old.revision || '');
+    c.changedAt=changed ? now : (old && old.changedAt || '');
     var details = diff(old, oldRows, c, newRows);
     if (old) cards[oldIdx] = c; else cards.push(c);
     db.set('cards', cards);
@@ -471,8 +523,10 @@ var Core = (function () {
     for (var n in edges) { var cyc = visit(n); if (cyc) return fail('cycle', 'В файле кольцо из ПФ: «' + (names[cyc] || (byId[cyc] && byId[cyc].name) || cyc) + '» входит сам в себя'); }
     if (p.dryRun) return { ok: true, dryRun: true, stats: st, overwritten: overwrittenNames };
     // запись
-    var idx = {};
+    var idx = {}, oldRowsOf = {}, newRowsOf = {};
     cards.forEach(function (c, ii) { idx[c.id] = ii; });
+    rows.forEach(function (r) { (oldRowsOf[r.cardId] = oldRowsOf[r.cardId] || []).push(r); });
+    newRows.forEach(function (r) { (newRowsOf[r.cardId] = newRowsOf[r.cardId] || []).push(r); });
     plan.forEach(function (x) {
       if (x.trash) { x.trash.deleted = now; x.trash.updatedAt = now; x.trash.updatedBy = user.name; return; }
       var ic = x.ic, ex = x.ex;
@@ -487,6 +541,17 @@ var Core = (function () {
         photoId: ex ? str(ex.photoId) : '', iikoCode: str(ic.iikoCode) || (ex ? str(ex.iikoCode) : ''),
         deleted: ex ? str(ex.deleted) : '', createdAt: ex ? str(ex.createdAt) : now, updatedAt: now, updatedBy: user.name
       };
+      // поля зала и спешлов: у существующей карты не трогаем, если файл их не задаёт
+      ['special', 'hideService'].forEach(function (f) {
+        var v = ic[f] === undefined ? (ex ? ex[f] : '') : ic[f];
+        c[f] = x.type === 'dish' && (v === true || v === 'да') ? 'да' : '';
+      });
+      c.guestIngredients = x.type === 'dish' && ex ? str(ex.guestIngredients) : '';
+      c.pitch = x.type === 'dish' && ex ? str(ex.pitch) : '';
+      // версия для «Ознакомился»: меняется, только если у карты уже был состав и он поменялся
+      var changed = ex && (oldRowsOf[ex.id] || []).length > 0 && signature(ex, oldRowsOf[ex.id] || []) !== signature(c, newRowsOf[x.id] || []);
+      c.revision = changed ? newId('rev') : (ex ? str(ex.revision) : '');
+      c.changedAt = changed ? now : (ex ? str(ex.changedAt) : '');
       if (ex) cards[idx[ex.id]] = c; else cards.push(c);
     });
     db.set('cards', cards);
@@ -557,7 +622,7 @@ var Core = (function () {
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
     str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
-    index: index, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
+    acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };
 })();

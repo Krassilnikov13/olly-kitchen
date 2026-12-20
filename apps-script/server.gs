@@ -1,6 +1,6 @@
 /*
  * Olly plus — серверная часть (Google Apps Script), привязана к Google-таблице.
- * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры» — создаются сами.
+ * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры», «Ознакомления» — создаются сами.
  * Фото лежат на Google Диске в папке «Техкарты — фото» (создаётся сама).
  *
  * Правила (кто что может, как сохраняется карта) — в Core (core.js, вклеен выше в Code.gs).
@@ -50,6 +50,12 @@ function handleApi_(action, payload, token) {
     else {
       var user = userFromToken_(db, token);
       if (!user) result = { error: 'auth' };
+      else if (/^lab(List|Read|Save|Photo|Publish)$/.test(action)) result = ollyLabApi_(db,user,action,payload);
+      else if (action === 'ackRecipe') result = withLock_(function(){return Core.acknowledge(db,user,payload);});
+      else if (action === 'menuInfo') result = {time:menuInfo_().time || ''};
+      else if (action === 'readMenu') result = readMenu_();
+      else if (action === 'saveMenu') result = withLock_(function(){return saveMenu_(user,payload);});
+      else if (action === 'getService') result = Core.service(db,user);
       else if (action === 'getIndex') result = Core.index(db, user);
       else if (action === 'getCard') result = viewLimit_(user) || Core.card(db, user, String(payload.id || ''));
       else if (action === 'saveCard') result = withLock_(function () { return Core.save(db, user, payload); });
@@ -233,4 +239,29 @@ function replacePhoto_(db, user, cardId, newId) {
     try { DriveApp.getFileById(res.oldPhotoId).setTrashed(true); } catch (e) {}
   }
   return res;
+}
+
+// Основное меню. Записываем ссылку только после создания новой копии.
+function menuInfo_(){
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('MAIN_PDF')||'{}');
+}
+function readMenu_(){
+  var info=menuInfo_();
+  if(!info.fileId) return {};
+  return {time:info.time,data:Utilities.base64Encode(DriveApp.getFileById(info.fileId).getBlob().getBytes())};
+}
+function saveMenu_(user,p){
+  if(!Core.canEdit(user))return {error:'forbidden',message:'Нет прав'};
+  if(!p.data || typeof p.data!=='string' || p.data.length>13981016 || p.data.slice(0,6)!=='JVBERi')
+    return {error:'pdf',message:'Выбери PDF до 10 МБ'};
+  var bytes=Utilities.base64Decode(p.data);
+  if(bytes.length>10485760 || bytes[4]!==45) return {error:'pdf',message:'Неверный PDF'};
+  var props=PropertiesService.getScriptProperties();
+  var folderId=props.getProperty('MENU_FOLDER');
+  var folder=folderId?DriveApp.getFolderById(folderId):DriveApp.createFolder('Olly plus — архив меню');
+  if(!folderId)props.setProperty('MENU_FOLDER',folder.getId());
+  var time=new Date().toISOString();
+  var file=folder.createFile(Utilities.newBlob(bytes,'application/pdf','Olly '+time+'.pdf'));
+  props.setProperty('MAIN_PDF', JSON.stringify({time:time,fileId:file.getId(),by:user.name}));
+  return {time:time};
 }

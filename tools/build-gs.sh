@@ -7,5 +7,9 @@ cd "$(dirname "$0")/.."
   cat apps-script/server.gs
   echo
   cat core.js
+  echo
+  cat lab.js
+  echo
+  cat apps-script/lab.gs
 } > apps-script/Code.gs
 echo "apps-script/Code.gs: $(wc -l < apps-script/Code.gs) строк"

@@ -2,7 +2,7 @@
 
 /*
  * Olly plus — серверная часть (Google Apps Script), привязана к Google-таблице.
- * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры» — создаются сами.
+ * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры», «Ознакомления» — создаются сами.
  * Фото лежат на Google Диске в папке «Техкарты — фото» (создаётся сама).
  *
  * Правила (кто что может, как сохраняется карта) — в Core (core.js, вклеен выше в Code.gs).
@@ -52,6 +52,12 @@ function handleApi_(action, payload, token) {
     else {
       var user = userFromToken_(db, token);
       if (!user) result = { error: 'auth' };
+      else if (/^lab(List|Read|Save|Photo|Publish)$/.test(action)) result = ollyLabApi_(db,user,action,payload);
+      else if (action === 'ackRecipe') result = withLock_(function(){return Core.acknowledge(db,user,payload);});
+      else if (action === 'menuInfo') result = {time:menuInfo_().time || ''};
+      else if (action === 'readMenu') result = readMenu_();
+      else if (action === 'saveMenu') result = withLock_(function(){return saveMenu_(user,payload);});
+      else if (action === 'getService') result = Core.service(db,user);
       else if (action === 'getIndex') result = Core.index(db, user);
       else if (action === 'getCard') result = viewLimit_(user) || Core.card(db, user, String(payload.id || ''));
       else if (action === 'saveCard') result = withLock_(function () { return Core.save(db, user, payload); });
@@ -237,6 +243,31 @@ function replacePhoto_(db, user, cardId, newId) {
   return res;
 }
 
+// Основное меню. Записываем ссылку только после создания новой копии.
+function menuInfo_(){
+  return JSON.parse(PropertiesService.getScriptProperties().getProperty('MAIN_PDF')||'{}');
+}
+function readMenu_(){
+  var info=menuInfo_();
+  if(!info.fileId) return {};
+  return {time:info.time,data:Utilities.base64Encode(DriveApp.getFileById(info.fileId).getBlob().getBytes())};
+}
+function saveMenu_(user,p){
+  if(!Core.canEdit(user))return {error:'forbidden',message:'Нет прав'};
+  if(!p.data || typeof p.data!=='string' || p.data.length>13981016 || p.data.slice(0,6)!=='JVBERi')
+    return {error:'pdf',message:'Выбери PDF до 10 МБ'};
+  var bytes=Utilities.base64Decode(p.data);
+  if(bytes.length>10485760 || bytes[4]!==45) return {error:'pdf',message:'Неверный PDF'};
+  var props=PropertiesService.getScriptProperties();
+  var folderId=props.getProperty('MENU_FOLDER');
+  var folder=folderId?DriveApp.getFolderById(folderId):DriveApp.createFolder('Olly plus — архив меню');
+  if(!folderId)props.setProperty('MENU_FOLDER',folder.getId());
+  var time=new Date().toISOString();
+  var file=folder.createFile(Utilities.newBlob(bytes,'application/pdf','Olly '+time+'.pdf'));
+  props.setProperty('MAIN_PDF', JSON.stringify({time:time,fileId:file.getId(),by:user.name}));
+  return {time:time};
+}
+
 /*
  * Olly plus — общая логика.
  * Один и тот же код работает в двух местах:
@@ -250,12 +281,13 @@ var Core = (function () {
   var TABLES = {
     users: ['name', 'pin', 'role', 'active'],
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
-            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy'],
+            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
+    acks: ['time','user','cardId','cardName','revision','changedAt'],
     views: ['time', 'user', 'cardId', 'cardName']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -459,7 +491,46 @@ var Core = (function () {
   }
 
   // ---------- чтение ----------
+  function signature(c,rows){
+    return JSON.stringify([c.type,num(c.yield),str(c.yieldUnit),str(c.tech),
+      rows.slice().sort(function(a,b){return Number(a.pos)-Number(b.pos);}).map(function(r){
+        return [str(r.refCardId),str(r.name),num(r.gross),num(r.net),str(r.unit),str(r.note)];
+      })]);
+  }
+  function readings(db,user){
+    var seen=Object.create(null);
+    if(user.role==='cook') db.get('acks').forEach(function(a){
+      if(a.user===user.name) seen[a.cardId]=a.revision;
+    });
+    return seen;
+  }
+  function needsAck(user,c,seen){
+    return user.role==='cook' && !!c.revision && seen[c.id]!==c.revision;
+  }
+  function acknowledge(db,user,p){
+    if(user.role!=='cook')return fail('forbidden','Нет доступа');
+    var c=db.get('cards').filter(function(x){return x.id===p.id && !x.deleted;})[0];
+    if(!c || !c.revision || c.revision!==p.revision)
+      return fail('changed','Карта изменилась. Открой её заново.');
+    if(needsAck(user,c,readings(db,user))) db.add('acks',{
+      time:nowIso(),user:user.name,cardId:c.id,cardName:c.name,revision:c.revision,changedAt:c.changedAt
+    });
+    return {ok:true};
+  }
+
+  // Явный список полей для зала. Состав кухни и ПФ не читаются.
+  function service(db,user){
+    if(!canEdit(user) && (!user || user.role!=='waiter'))return fail('forbidden','Нет доступа');
+    var dishes=db.get('cards').filter(function(c){
+      return c.type==='dish' && !c.deleted && c.hideService!=='да';
+    }).map(function(c){
+      return {id:str(c.id),name:str(c.name),halls:str(c.halls),menuSection:str(c.menuSection),
+        photoId:str(c.photoId),special:c.special==='да',guestIngredients:str(c.guestIngredients),pitch:str(c.pitch)};
+    });
+    return {dishes:dishes};
+  }
   function index(db, user) {
+    var receipts=readings(db,user);
     var me = { name: user.name, role: user.role };
     if (user.role === 'waiter') return { cards: [], me: me, canEdit: false };
     var edit = canEdit(user);
@@ -470,7 +541,7 @@ var Core = (function () {
       return {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
-        photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
+        special:c.special==='да', pending: needsAck(user,c,receipts), photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
       };
     });
     var res = { cards: cards, me: me, canEdit: edit, menuOrder: MENU_ORDER };
@@ -518,8 +589,10 @@ var Core = (function () {
       card: {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
+        special:c.special==='да',hideService:edit && c.hideService==='да',
+        guestIngredients:edit?str(c.guestIngredients):'',pitch:edit?str(c.pitch):'',
         tech: c.tech == null ? '' : String(c.tech), photoId: str(c.photoId), iikoCode: str(c.iikoCode),
-        deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy)
+        deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy), pending: needsAck(user,c,readings(db,user)), revision: str(c.revision), changedAt: str(c.changedAt)
       },
       rows: rows,
       usedIn: usedIn
@@ -543,6 +616,9 @@ var Core = (function () {
     f('Тип', old.type === 'pf' ? 'ПФ' : 'Блюдо', c.type === 'pf' ? 'ПФ' : 'Блюдо');
     f('Цех', old.section, c.section);
     f('Раздел меню', old.menuSection, c.menuSection);
+    if(str(old.special)!==c.special)d.push(c.special?'Перенесено в спешлы':'Возвращено в основное меню');
+    if(str(old.hideService)!==c.hideService)d.push(c.hideService?'Скрыто от зала':'Открыто для зала');
+    if(str(old.pitch)!==c.pitch || str(old.guestIngredients)!==c.guestIngredients)d.push('Изменено описание для зала');
     f('Залы', old.halls, c.halls);
     if (str(num(old.yield)) + str(old.yieldUnit) !== str(c.yield) + str(c.yieldUnit)) {
       d.push('Выход: ' + (str(num(old.yield)) || '—') + ' ' + str(old.yieldUnit) + ' → ' + (str(c.yield) || '—') + ' ' + c.yieldUnit);
@@ -599,6 +675,10 @@ var Core = (function () {
       createdAt: old ? str(old.createdAt) : now,
       updatedAt: now, updatedBy: user.name
     };
+    ['special','hideService','pitch','guestIngredients'].forEach(function(k){
+      var value=inC[k]===undefined ? (old && old[k]) : inC[k];
+      c[k]=type!=='dish'?'':(k==='special'||k==='hideService')?(value===true||value==='да'?'да':''):str(value);
+    });
     var byId = {};
     cards.forEach(function (x) { byId[x.id] = x; });
     var newRows = [];
@@ -633,6 +713,9 @@ var Core = (function () {
       seen[n] = true;
       (edges[n] || []).forEach(function (m) { stack.push(m); });
     }
+    var changed = old && signature(old,oldRows)!==signature(c,newRows);
+    c.revision=changed ? newId('rev') : (old && old.revision || '');
+    c.changedAt=changed ? now : (old && old.changedAt || '');
     var details = diff(old, oldRows, c, newRows);
     if (old) cards[oldIdx] = c; else cards.push(c);
     db.set('cards', cards);
@@ -710,8 +793,10 @@ var Core = (function () {
     for (var n in edges) { var cyc = visit(n); if (cyc) return fail('cycle', 'В файле кольцо из ПФ: «' + (names[cyc] || (byId[cyc] && byId[cyc].name) || cyc) + '» входит сам в себя'); }
     if (p.dryRun) return { ok: true, dryRun: true, stats: st, overwritten: overwrittenNames };
     // запись
-    var idx = {};
+    var idx = {}, oldRowsOf = {}, newRowsOf = {};
     cards.forEach(function (c, ii) { idx[c.id] = ii; });
+    rows.forEach(function (r) { (oldRowsOf[r.cardId] = oldRowsOf[r.cardId] || []).push(r); });
+    newRows.forEach(function (r) { (newRowsOf[r.cardId] = newRowsOf[r.cardId] || []).push(r); });
     plan.forEach(function (x) {
       if (x.trash) { x.trash.deleted = now; x.trash.updatedAt = now; x.trash.updatedBy = user.name; return; }
       var ic = x.ic, ex = x.ex;
@@ -726,6 +811,17 @@ var Core = (function () {
         photoId: ex ? str(ex.photoId) : '', iikoCode: str(ic.iikoCode) || (ex ? str(ex.iikoCode) : ''),
         deleted: ex ? str(ex.deleted) : '', createdAt: ex ? str(ex.createdAt) : now, updatedAt: now, updatedBy: user.name
       };
+      // поля зала и спешлов: у существующей карты не трогаем, если файл их не задаёт
+      ['special', 'hideService'].forEach(function (f) {
+        var v = ic[f] === undefined ? (ex ? ex[f] : '') : ic[f];
+        c[f] = x.type === 'dish' && (v === true || v === 'да') ? 'да' : '';
+      });
+      c.guestIngredients = x.type === 'dish' && ex ? str(ex.guestIngredients) : '';
+      c.pitch = x.type === 'dish' && ex ? str(ex.pitch) : '';
+      // версия для «Ознакомился»: меняется, только если у карты уже был состав и он поменялся
+      var changed = ex && (oldRowsOf[ex.id] || []).length > 0 && signature(ex, oldRowsOf[ex.id] || []) !== signature(c, newRowsOf[x.id] || []);
+      c.revision = changed ? newId('rev') : (ex ? str(ex.revision) : '');
+      c.changedAt = changed ? now : (ex ? str(ex.changedAt) : '');
       if (ex) cards[idx[ex.id]] = c; else cards.push(c);
     });
     db.set('cards', cards);
@@ -796,7 +892,154 @@ var Core = (function () {
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
     str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
-    index: index, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
+    acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };
 })();
+
+// Общая логика для Apps Script и локального демо. Не зависит от DOM.
+var OllyLab=(function(){
+  var statuses=['Идея','В отработке','На дегустации','Утверждено','Архив'];
+  var keys=['id','version','time','author','snapshot'];
+  function install(){
+    Core.TABLES.lab=keys;
+    Core.SHEET_NAMES.lab='Отработки';
+  }
+  function fail(message){return {error:'lab',message:message};}
+  function uuid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,12);}
+  function qty(v){
+    var s=Core.str(v).replace(',','.');
+    if(!s)return '';
+    if(!/^\d{1,8}(\.\d{1,3})?$/.test(s))throw Error('Проверь количества. Допустимо до трёх знаков после запятой.');
+    return Number(s);
+  }
+  function text(v){return Core.str(v);}
+  function clean(d,history){
+    var pf=d.type==='pf',s={name:text(d.name),type:pf?'pf':'dish',status:text(d.status),
+      tech:text(d.tech),notes:text(d.notes),reference:text(d.reference),yield:qty(d.yield),
+      yieldUnit:text(d.yieldUnit),section:text(d.section),menuSection:pf?'':text(d.menuSection),
+      halls:pf?'':Core.HALLS.filter(function(h){return text(d.halls).split(',').indexOf(h)>=0;}).join(','),
+      special:!pf&&d.special===true,photos:[],rows:[]};
+    if(!s.name||statuses.indexOf(s.status)<0)throw Error('Укажи название и статус');
+    if(Core.UNITS.indexOf(s.yieldUnit)<0)throw Error('Проверь единицу выхода');
+    (d.photos||[]).forEach(function(id){
+      if(!history.some(function(h){return h.data.photos.indexOf(id)>=0;}))throw Error('Фото не относится к этой отработке');
+      s.photos.push(id);
+    });
+    (d.rows||[]).forEach(function(r){
+      var row={name:text(r.name),gross:qty(r.gross),net:qty(r.net),unit:text(r.unit),note:text(r.note),refCardId:text(r.refCardId)};
+      if(!row.name&&!row.refCardId&&row.gross===''&&row.net===''&&!row.note)return;
+      if(!row.name||Core.UNITS.indexOf(row.unit)<0)throw Error('Проверь название и единицу ингредиента');
+      s.rows.push(row);
+    });
+    return s;
+  }
+  function publish(db,user,id,s){
+    if(s.status!=='Утверждено')return fail('Сначала утверди версию');
+    if(!s.tech||!(s.yield>0)||!s.rows.length||Core.SECTIONS.indexOf(s.section)<0)
+      return fail('Для ТТК нужны цех, выход, состав и технология');
+    if(s.type==='dish'&&(!s.menuSection||!s.halls))return fail('Укажи раздел меню и зал');
+    var cards=db.get('cards'), cardId='lab_'+id;
+    if(cards.some(function(c){return c.id===cardId;}))return {id:cardId,existing:true};
+    for(var i=0;i<s.rows.length;i++){
+      var r=s.rows[i];
+      if(!(r.gross>0||r.net>0))return fail('Укажи количество для «'+r.name+'»');
+      if(r.refCardId&&!cards.some(function(c){return c.id===r.refCardId&&c.type==='pf'&&!c.deleted&&c.name===r.name;}))
+        return fail('ПФ изменился или удалён. Выбери его заново.');
+    }
+    // Core.save только формирует карту в памяти. Запись в рабочие листы — только добавление.
+    var staged={},log,adapter={
+      get:function(k){return k==='cards'?cards.slice():db.get(k);},
+      set:function(k,v){staged[k]=v;},
+      add:function(k,v){if(k==='log')log=v;}
+    };
+    var res=Core.save(adapter,user,{card:{name:s.name,type:s.type,section:s.section,menuSection:s.menuSection,
+      halls:s.halls,special:s.special,hideService:true,yield:s.yield,yieldUnit:s.yieldUnit,tech:s.tech},rows:s.rows});
+    if(res.error)return res;
+    var card=staged.cards.filter(function(x){return x.id===res.id;})[0];
+    var rows=staged.rows.filter(function(x){return x.cardId===res.id;});
+    if(!card||rows.length!==s.rows.length||!log)return fail('Несовместимая версия Core.save');
+    card.id=cardId;
+    var prior=db.get('rows').filter(function(x){return x.cardId===cardId;});
+    for(var n=0;n<rows.length;n++){
+      var item=rows[n];item.id=cardId+'_'+n;item.cardId=cardId;
+      var prev=prior.filter(function(x){return x.id===item.id;})[0];
+      if(prev){
+        if(['pos','name','unit','gross','net','refCardId','note'].some(function(k){return text(prev[k])!==text(item[k]);}))
+          return fail('Частичная запись состава. Проверь лист «Состав».');
+      }else db.add('rows',item);
+    }
+    db.add('cards',card);
+    log.cardId=cardId;log.details='Из отработки · '+log.details;
+    db.add('log',log);
+    return {id:cardId};
+  }
+  function handle(db,user,action,p,media){
+    if(!Core.canEdit(user))return {error:'forbidden',message:'Только для шефа и су-шефа'};
+    install();
+    p=p||{};
+    var all=db.get('lab'),id=text(p.id);
+    var cards=db.get('cards'),done=Object.create(null);
+    cards.forEach(function(c){done[c.id]=true;});
+    if(action==='labList'){
+      var map=Object.create(null);
+      all.forEach(function(x){
+        var d=JSON.parse(x.snapshot);
+        map[x.id]={id:x.id,version:Number(x.version),time:x.time,author:x.author,name:d.name,status:d.status,type:d.type,created:!!done['lab_'+x.id]};
+      });
+      return {items:Object.keys(map).map(function(k){return map[k];}).sort(function(a,b){return String(b.time).localeCompare(String(a.time));})};
+    }
+    var history=all.filter(function(x){return x.id===id;}).map(function(x){
+      return {version:Number(x.version),time:x.time,author:x.author,data:JSON.parse(x.snapshot)};
+    }).sort(function(a,b){return a.version-b.version;});
+    if(id&&!history.length)return fail('Отработка не найдена');
+    var latest=history[history.length-1],created=!!done['lab_'+id];
+    if(action==='labRead')return {history:history,created:created,refs:cards.filter(function(c){return c.type==='pf'&&!c.deleted;}).map(function(c){return {id:c.id,name:c.name};})};
+    if(action==='labPhoto'){
+      if(!history.some(function(v){return v.data.photos.indexOf(p.photo)>=0;}))return fail('Фото недоступно');
+      return {data:media.read(p.photo)};
+    }
+    if(created)return action==='labPublish'?{id:'lab_'+id,existing:true}:fail('ТТК уже создана');
+    if(Number(p.version)!==(latest?latest.version:0))return fail('Уже есть новая версия. Скопируй правки и открой отработку заново.');
+    if(action==='labPublish'&&latest)return publish(db,user,id,latest.data);
+    if(action!=='labSave')return fail('Неизвестная операция');
+    var s;
+    try{s=clean(p.data,history);}catch(e){return fail(e.message);}
+    if(id&&db.get('rows').some(function(r){return r.cardId==='lab_'+id;}))return fail('Заверши прерванное создание ТТК для текущей версии.');
+    var images=p.images||[];
+    if(!Array.isArray(images)||s.photos.length+images.length>4||images.some(function(v){return typeof v!=='string'||v.length>2800000||!/^data:image\/jpeg;base64,\/9j\//.test(v);}))return fail('До четырёх фото JPEG по 2 МБ');
+    if(JSON.stringify(s).length>44000)return fail('Слишком длинная запись');
+    if(!id)id=uuid();
+    images.forEach(function(v){s.photos.push(media.save(v,id));});
+    var v={id:id,version:Number(p.version)+1,time:new Date().toISOString(),author:user.name,snapshot:JSON.stringify(s)};
+    db.add('lab',v);
+    return {id:id,version:v.version};
+  }
+  return {handle:handle,statuses:statuses,install:install};
+})();
+
+// Вызов из handleApi_ после проверки токена. Доступ к черновым фото только через сервер.
+function ollyLabApi_(db,user,action,payload){
+  if(!Core.canEdit(user))return {error:'forbidden',message:'Нет прав'};
+  function run(){
+    OllyLab.install();
+    var ss=SpreadsheetApp.getActiveSpreadsheet(),sh=ss.getSheetByName(Core.SHEET_NAMES.lab);
+    if(sh&&sh.getRange(1,1,1,5).getValues()[0].join('|')!==Core.TABLES.lab.join('|'))
+      return {error:'schema',message:'Лист «Отработки» уже занят. Проверь заголовки.'};
+    return OllyLab.handle(db,user,action,payload,{
+      save:function(data,id){
+        var props=PropertiesService.getScriptProperties(),fid=props.getProperty('OLLY_LAB_FOLDER');
+        var folder=fid?DriveApp.getFolderById(fid):DriveApp.createFolder('Olly plus — фото отработок');
+        if(!fid)props.setProperty('OLLY_LAB_FOLDER',folder.getId());
+        var blob=Utilities.newBlob(Utilities.base64Decode(data.split(',')[1]),'image/jpeg',id+'_'+Utilities.getUuid()+'.jpg');
+        return folder.createFile(blob).getId();
+      },
+      read:function(id){
+        var file=DriveApp.getFileById(id),parents=file.getParents(),folder=PropertiesService.getScriptProperties().getProperty('OLLY_LAB_FOLDER');
+        if(!parents.hasNext()||parents.next().getId()!==folder||file.getMimeType()!=='image/jpeg')throw Error('Фото недоступно');
+        return 'data:image/jpeg;base64,'+Utilities.base64Encode(file.getBlob().getBytes());
+      }
+    });
+  }
+  return action==='labPhoto'?run():withLock_(run);
+}
