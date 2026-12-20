@@ -15,8 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=widget1">
+<link rel="icon" type="image/png" href="icon-512.png?v=widget1">
 <style>
   /* Стиль в духе ABR+: чёрный фон, тёмные скруглённые карточки, крупные заголовки,
      плавающая нижняя панель. Цвета бренда — из иконки: оранжевый, бежевый, сливочный. */
@@ -351,15 +351,54 @@
   .eyebrow{font-size:15px; font-weight:700; letter-spacing:0; text-transform:none; gap:6px;}
   .eyebrow img{margin-right:3px;}
   .eyebrow .who{font-weight:400;}
-  .eyebrow .plus, .login-head h1 .plus{color:var(--accent);}
   h1.large{font-size:28px; line-height:34px; font-weight:700; letter-spacing:-.01em;}
   .login-head h1{font-size:36px; font-weight:700; letter-spacing:-.02em; text-transform:none;}
   .me-nums b{font-size:44px; font-weight:700;}
+  .eyebrow .plus, .login-head h1 .plus{color:var(--accent);}
+  /* Olly+ — общие материалы и навигация */
+  .brand{white-space:nowrap;letter-spacing:-.035em}
+  .login-head .logo,.eyebrow img{outline:1px solid #ffffff18;box-shadow:0 8px 28px #0006}
+  .me-card{background:radial-gradient(ellipse at 95% 0%,#422a1c55,transparent 65%),#16171a;border-color:#ffffff1c}
+  .me-art{right:16px;width:104px;height:104px;border-radius:24%;box-shadow:0 8px 20px #0004;transform:translateY(-50%) rotate(6deg)}
+  .me-note{font-size:14px;max-width:calc(100% - 98px)}
+  @media(max-width:360px){.me-art{width:70px;height:70px;right:12px;opacity:1}.me-note{max-width:calc(100% - 62px)}}
+  .tabbar{width:min(420px,calc(100% - 32px));height:66px;background:#242528;isolation:isolate;border:1px solid #ffffff24;box-shadow:inset 0 1px 1px #ffffff32,0 8px 22px #0009}
+  @supports ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+    .tabbar{background:linear-gradient(170deg,#46464d99,#17171ccb);-webkit-backdrop-filter:saturate(155%) blur(24px);backdrop-filter:saturate(155%) blur(24px)}
+  }
+  .tabbar:before{content:"";position:absolute;top:5px;left:5px;width:calc((100% - 10px)/4);height:54px;border-radius:28px;background:linear-gradient(150deg,#19191cdb,#000c);box-shadow:inset 0 1px 1px #ffffff1e,0 2px 7px #0003;transform:translateX(var(--to));animation:slideTab .24s cubic-bezier(.2,.7,.2,1)}
+  @keyframes slideTab{from{transform:translateX(var(--from))}}
+  .tabbar button,.tabbar button.active{position:relative;background:none;min-width:0;padding:0;flex:1 1 0;opacity:1}
+  .tabbar button span{color:#d2d2d8;font-size:11px}
+  .float-add{box-shadow:0 4px 14px #0007,inset 0 1px 1px #ffffff4d;width:52px;height:52px}
+  .yb{padding:13px 16px}.yb-top{align-items:center}.yb-row{font-size:14px;margin-top:9px;padding-top:10px;border-top:1px solid #ffffff12}
+  .yb .lbl{font-size:14px}.yb-sc .x:empty{display:none}.yb-y{min-width:0;overflow-wrap:anywhere}
+  .cover{height:auto;min-height:150px;aspect-ratio:auto;padding-top:48px;overflow-wrap:anywhere}
+  .cover:before{content:"";width:0;height:clamp(100px,calc(56.25vw - 66px),249px);flex:none}
+  .cover .card-title{font-size:21px;line-height:1.2;padding:8px 16px 15px;text-shadow:0 1px 6px #0009}
+  .ph-t,.cover .card-title{width:100%;background:linear-gradient(transparent,#0008 45%,#000b)}
+  .ph-t{overflow-wrap:anywhere}.ph-t b{font-size:18px;line-height:1.22}.ph-t .warn{color:#ffb576}
+  .ph,.cover{isolation:isolate;background:radial-gradient(ellipse at top left,#353034,#141417);box-shadow:inset 0 0 0 1px #ffffff12}
+  .no-pic:after{background:url(icon-180.png?v=widget1) center 35% / 72px no-repeat;opacity:.86;mix-blend-mode:screen}
+  .cover.no-pic:after,.single .no-pic:after{background-size:48px;background-position:50% 10%}
+  .no-pic .zoom-open{display:none}
+  .zoom-open{position:absolute;inset:0;z-index:3;background:none;border:none;cursor:zoom-in}
+  .photo-more,.viewer button{width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#121215c9;color:white;font-size:22px;cursor:pointer;display:grid;place-items:center}
+  .photo-more{position:absolute;right:8px;top:8px;z-index:4;font-size:16px;letter-spacing:1px}
+  .photo-menu{display:grid;gap:10px}
+  .viewer{position:fixed;inset:0;background:#060607;z-index:38;overflow:hidden;touch-action:none;-webkit-touch-callout:none;user-select:none}
+  .viewer img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:block}
+  .viewer .close-view{position:absolute;right:16px;top:calc(12px + env(safe-area-inset-top))}
+  .zoom-tools{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px}
+  .zoom-tools button:nth-child(2){width:78px;border-radius:24px;font-size:15px}
+  body:has(.viewer){overflow:hidden}
+  @media(prefers-reduced-motion:reduce){.tabbar:before{animation:none}}
+  @media(prefers-reduced-transparency:reduce){.tabbar{background:#242528}}
 </style>
 </head>
 <body>
 <div id="root"></div>
-<div id="shield"><img src="icon-180.png" alt=""></div>
+<div id="shield"><img src="icon-180.png?v=widget1" alt=""></div>
 <div class="toast" id="toast"></div>
 <script src="core.js"></script>
 <script>
@@ -562,7 +601,7 @@ function logout(){
 function renderLogin(){
   var root=$('root');
   var html = (DEMO?'<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>':'')+
-    '<div class="login-head"><img class="logo" src="icon-512.png" alt=""><h1>'+brandHtml()+'</h1>'+
+    '<div class="login-head"><img class="logo" src="icon-512.png?v=widget1" alt=""><h1>'+brandHtml()+'</h1>'+
     '<div class="sub">Техкарты кухни · Olly и London Prime</div></div><div class="login-wrap">';
   html += '<h2>Кто ты?</h2>';
   if(loginState.users===null){
@@ -651,12 +690,15 @@ function header(opts){
 }
 // главные экраны: крупный заголовок, как в ABR+
 function pageHead(title){
-  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
+  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=widget1" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
 }
 var NAV = [{key:'hot', label:'Горячий'}, {key:'cold', label:'Холодный'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
 function tabbar(active){
-  return '<nav class="tabbar">'+NAV.map(function(n){
-    return '<button class="'+(active===n.key?'active':'')+'" data-nav="'+n.key+'" aria-label="'+n.label+'">'+ic(n.key)+'<span>'+n.label+'</span></button>';
+  var previous=document.querySelector('.tabbar .active');
+  var to=NAV.findIndex(function(n){return n.key===active;});
+  var from=previous?Array.from(previous.parentNode.children).indexOf(previous):to;
+  return '<nav class="tabbar" aria-label="Разделы" style="--from:'+from*100+'%;--to:'+to*100+'%">'+NAV.map(function(n){
+    return '<button class="'+(active===n.key?'active':'')+'" aria-current="'+(active===n.key?'page':'false')+'" data-nav="'+n.key+'" aria-label="'+n.label+'">'+ic(n.key)+'<span>'+n.label+'</span></button>';
   }).join('')+'</nav>';
 }
 function badgesFor(c){
@@ -769,7 +811,7 @@ function photoRail(items){
       (hall?'<span class="hall">'+esc(hall)+'</span>':'')+'<div class="ph-t"><b>'+esc(c.name)+'</b>'+(status?'<span>'+status+'</span>':'')+'</div></div>';
   }).join('')+'</div>';
 }
-function railImgFail(img){ if(!img.dataset.fb && img.getAttribute('data-pid').indexOf('demo:')!==0){ photoFallback(img); } else { img.remove(); } }
+function railImgFail(img){ if(!img.dataset.fb && img.getAttribute('data-pid').indexOf('demo:')!==0){ photoFallback(img); } else { img.parentNode.classList.add('no-pic'); img.remove(); } }
 
 /* ---------- ПРОФИЛЬ ---------- */
 function renderProfile(){
@@ -781,10 +823,7 @@ function renderProfile(){
   var dishes = total.length-pf;
   html += '<div class="me-card"><div class="me-nums"><div><b>'+dishes+'</b><span>'+plural(dishes,'блюдо','блюда','блюд')+'</span></div><div><b>'+pf+'</b><span>ПФ</span></div></div>'+
     '<div class="me-note">'+(canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав') : 'Роль: '+esc(roleName(u.role)))+'</div>'+
-    '<svg class="me-art" viewBox="0 0 120 120" aria-hidden="true"><rect x="12" y="22" width="62" height="78" rx="11" fill="#FE6201" transform="rotate(-16 43 61)"/>'+
-    '<rect x="30" y="18" width="62" height="78" rx="11" fill="#E2C18D" transform="rotate(-5 61 57)"/>'+
-    '<rect x="46" y="26" width="62" height="78" rx="11" fill="#FBF4E2" stroke="#17181C" stroke-width="4" transform="rotate(12 77 65)"/>'+
-    '<path d="M62 44l28 6M60 54l18 4" stroke="#17181C" stroke-width="5" stroke-linecap="round" transform="rotate(12 77 65)"/></svg></div>';
+    '<img class="me-art" alt="" src="icon-512.png?v=widget1"></div>';
   if(canEdit()){
     var trash = (state.index||[]).filter(function(c){ return c.deleted; }).length;
     html += '<div class="menu-group">'+
@@ -816,7 +855,10 @@ function renderCard(id){
   var c = data.card, rows = data.rows;
   if(c.deleted) html += '<div class="deleted-bar"><span>Карта в корзине</span><button class="btn primary small" data-act="restore" data-id="'+esc(c.id)+'">Восстановить</button></div>';
   // обложка 16:9 с названием внизу; без фото — просто заголовок на чёрном
-  if(c.photoId) html += '<div class="cover"><img src="'+esc(photoUrl(c.photoId))+'" data-pid="'+esc(c.photoId)+'" onerror="photoFallback(this)" alt=""><h2 class="card-title">'+esc(c.name)+'</h2></div>';
+  if(c.photoId) html += '<div class="cover"><img src="'+esc(photoUrl(c.photoId))+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)" alt="">'+
+    '<button class="zoom-open" data-act="zoom" aria-label="Рассмотреть фото"></button>'+
+    (canEdit()?'<button class="photo-more" data-act="photoMenu" aria-label="Действия с фото">•••</button>':'')+
+    '<h2 class="card-title">'+esc(c.name)+'</h2></div>';
   else html += '<h2 class="card-title plain">'+esc(c.name)+'</h2>';
   var meta = [];
   if(c.type==='pf') meta.push('<span class="m-pf">Полуфабрикат</span>');
@@ -825,8 +867,7 @@ function renderCard(id){
   if(c.deleted) meta.push('<span class="m-del">В корзине</span>');
   html += '<div class="meta-line">'+meta.join('<i>·</i>')+'</div>';
   if(canEdit()){
-    html += '<div class="photo-actions"><button class="btn ghost small" data-act="photo">'+ic('camera')+(c.photoId?'Заменить фото':'Добавить фото')+'</button>'+
-      (c.photoId?'<button class="btn danger small" data-act="rmphoto">Убрать фото</button>':'')+'</div>'+
+    html += (c.photoId?'':'<div class="photo-actions"><button class="btn ghost small" data-act="photo">'+ic('camera')+'Добавить фото</button></div>')+
       '<input type="file" accept="image/*" id="photoInput" style="display:none">';
   }
   // выход + пересчёт + раздел меню — один графитовый блок
@@ -899,6 +940,71 @@ function watermark(){
 }
 
 /* ---------- ФОТО ---------- */
+function photoMenu(){
+  if(!canEdit()) return;
+  sheet('<div class="photo-menu"><button class="btn ghost" data-pick>Заменить фото</button><button class="btn danger" data-remove>Убрать фото</button><button class="btn ghost" data-cancel>Отмена</button></div>',function(ov){
+    ov.querySelector('[data-pick]').onclick=function(){ closeSheet(); $('photoInput').click(); };
+    ov.querySelector('[data-remove]').onclick=function(){ closeSheet(); confirmPhotoRemoval(); };
+    ov.querySelector('[data-cancel]').onclick=closeSheet;
+    ov.querySelector('[data-pick]').focus();
+  });
+}
+function confirmPhotoRemoval(){
+  if(!canEdit()) return;
+  var cid=route().id;
+  confirmSheet('Убрать фото?', 'Фото удалится из карты.', 'Убрать', true, function(){
+    api('removePhoto', {cardId:cid}).then(function(){ toast('Фото убрано'); return refreshAfterChange(cid); }).catch(function(err){ toast(err.message); });
+  });
+}
+// Просмотр не запрашивает карту повторно. Слой ниже водяного знака и защитного экрана.
+function viewPhoto(trigger){
+  var src=trigger.parentNode.querySelector('img');
+  if(!src || !src.naturalWidth) return;
+  var el=document.createElement('div');
+  el.className='viewer'; el.setAttribute('role','dialog'); el.setAttribute('aria-modal','true');
+  el.setAttribute('aria-label','Фото подачи');
+  el.innerHTML='<img alt="Фото подачи"><button class="close-view" aria-label="Закрыть">×</button><div class="zoom-tools"><button aria-label="Уменьшить">−</button><button aria-label="Сбросить масштаб">100%</button><button aria-label="Увеличить">+</button></div>';
+  var img=el.firstChild, keys=el.querySelectorAll('button'), points=new Map();
+  img.src=src.currentSrc || src.src;
+  $('root').appendChild(el);
+  var z=1,x=0,y=0,last=null;
+  function clamp(v,b){return Math.max(-b,Math.min(v,b));}
+  function draw(){
+    var fit=Math.min(el.clientWidth/src.naturalWidth,el.clientHeight/src.naturalHeight);
+    x=clamp(x,Math.max(0,(src.naturalWidth*fit*z-el.clientWidth)/2));
+    y=clamp(y,Math.max(0,(src.naturalHeight*fit*z-el.clientHeight)/2));
+    img.style.transform='translate('+x+'px,'+y+'px) scale('+z+')';
+    keys[2].textContent=Math.round(z*100)+'%';
+  }
+  function zoom(value){ z=Math.max(1,Math.min(5,value));draw(); }
+  keys[0].onclick=function(){el.remove();trigger.focus({preventScroll:true});};
+  keys[1].onclick=function(){zoom(z/1.5);};
+  keys[2].onclick=function(){zoom(1);};
+  keys[3].onclick=function(){zoom(z*1.5);};
+  keys[0].focus({preventScroll:true});
+  el.onkeydown=function(e){
+    if(e.key==='Escape') keys[0].click();
+    if(e.key==='Tab'){e.preventDefault();keys[(Array.from(keys).indexOf(document.activeElement)+(e.shiftKey?3:1))%4].focus();}
+  };
+  function gesture(){
+    var pts=Array.from(points.values()),p=pts[0],q=pts[1]||p;
+    return p && {x:(p.x+q.x-el.clientWidth)/2,y:(p.y+q.y-el.clientHeight)/2,d:Math.max(1,Math.hypot(p.x-q.x,p.y-q.y))};
+  }
+  el.onpointerdown=function(e){
+    if(e.target.closest('button'))return;
+    el.setPointerCapture(e.pointerId);points.set(e.pointerId,e);last=gesture();
+  };
+  el.onpointermove=function(e){
+    if(!points.has(e.pointerId))return;
+    points.set(e.pointerId,e);
+    var g=gesture(),next=Math.max(1,Math.min(5,z*g.d/last.d));
+    x=g.x+(x-last.x)*next/z;y=g.y+(y-last.y)*next/z;
+    last=g;zoom(next);
+  };
+  el.onpointerup=el.onpointercancel=el.onlostpointercapture=function(e){points.delete(e.pointerId);last=gesture();};
+  el.ondblclick=function(e){if(!e.target.closest('button'))zoom(z>1?1:2);};
+}
+
 function compressImage(file){
   return new Promise(function(resolve, reject){
     var img = new Image(), url = URL.createObjectURL(file);
@@ -1054,6 +1160,7 @@ function sheet(html, onBind){
   ov.innerHTML = '<div class="sheet">'+html+'</div>';
   ov.addEventListener('click', function(ev){ if(ev.target===ov) closeSheet(); });
   document.body.appendChild(ov);
+  ov.onkeydown=function(e){ if(e.key==='Escape')closeSheet(); };
   if(onBind) onBind(ov);
   return ov;
 }
@@ -1206,12 +1313,8 @@ document.addEventListener('click', function(ev){
   }
   else if(act==='restore'){ api('restoreCard', {id:id}).then(function(){ toast('Восстановлено'); state.cards={}; return loadIndex(); }).catch(function(err){ toast(err.message); }); }
   else if(act==='photo'){ $('photoInput').click(); }
-  else if(act==='rmphoto'){
-    var cid = route().id;
-    confirmSheet('Убрать фото?', 'Фото удалится из карты.', 'Убрать', true, function(){
-      api('removePhoto', {cardId:cid}).then(function(){ toast('Фото убрано'); return refreshAfterChange(cid); }).catch(function(err){ toast(err.message); });
-    });
-  }
+  else if(act==='photoMenu') photoMenu();
+  else if(act==='zoom') viewPhoto(t);
   else if(act==='addIng'){ e.rows.push({k:++rowSeq, refCardId:'', name:'', unit:'г', gross:'', net:'', note:''}); state.editDirty=true; rerenderEditKeepScroll(); var rs=document.querySelectorAll('#edRows [data-f=name]'); if(rs.length) rs[rs.length-1].focus(); }
   else if(act==='addPf') pfPicker();
   else if(act==='cancelEdit'){
