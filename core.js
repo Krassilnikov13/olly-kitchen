@@ -1,5 +1,5 @@
 /*
- * Olly+ — общая логика.
+ * Olly plus — общая логика.
  * Один и тот же код работает в двух местах:
  *   1) в Google Apps Script (сборка apps-script/Code.gs = core.js + apps-script/server.gs);
  *   2) в браузере в демо-режиме (index.html подключает core.js и хранит данные на телефоне).
@@ -153,6 +153,70 @@ var Core = (function () {
   }
   function listUserNames(db) {
     return users(db).filter(function (u) { return u.active && u.pin; }).map(function (u) { return u.name; });
+  }
+
+  // ---------- сотрудники (только шеф) ----------
+  var ROLE_WORD = { admin: 'админ', sous: 'су-шеф', cook: 'повар', waiter: 'официант' };
+  var ROLE_HUMAN = { admin: 'шеф', sous: 'су-шеф', cook: 'повар', waiter: 'официант' };
+
+  function listStaff(db, user) {
+    if (!user || user.role !== 'admin') return fail('forbidden', 'Только для шефа');
+    var order = { admin: 0, sous: 1, cook: 2, waiter: 3 };
+    var list = users(db).map(function (u) {
+      return { name: u.name, role: u.role, active: u.active, hasPin: !!u.pin };
+    });
+    list.sort(function (a, b) {
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      if (order[a.role] !== order[b.role]) return order[a.role] - order[b.role];
+      return a.name.localeCompare(b.name, 'ru');
+    });
+    return { staff: list, me: user.name };
+  }
+
+  // p: { orig: прежнее имя ('' для нового), name, role, pin ('' — не менять), active: true/false }
+  function saveStaff(db, user, p) {
+    if (!user || user.role !== 'admin') return fail('forbidden', 'Только для шефа');
+    p = p || {};
+    var orig = str(p.orig), name = str(p.name).replace(/\s+/g, ' '), pin = str(p.pin);
+    var newRole = ROLE_WORD[p.role] ? p.role : '';
+    var active = p.active !== false;
+    if (!name) return fail('bad', 'Впиши имя');
+    if (name.length > 40) return fail('bad', 'Имя слишком длинное');
+    if (/^[=+\-@]/.test(name)) return fail('bad', 'Имя не может начинаться с этого знака');
+    if (!newRole) return fail('bad', 'Выбери роль');
+    if (pin && !/^\d{4,8}$/.test(pin)) return fail('bad', 'PIN — от 4 до 8 цифр');
+    var rows = db.get('users');
+    var at = -1;
+    if (orig) {
+      for (var i = 0; i < rows.length; i++) if (str(rows[i].name) === orig) { at = i; break; }
+      if (at < 0) return fail('not_found', 'Сотрудник не найден');
+    } else if (!pin) return fail('bad', 'Придумай PIN новому сотруднику');
+    for (var j = 0; j < rows.length; j++) {
+      if (j !== at && low(rows[j].name) === low(name)) return fail('dup', 'Сотрудник «' + str(rows[j].name) + '» уже есть');
+    }
+    var self = orig && orig === user.name;
+    if (self && newRole !== 'admin') return fail('bad', 'Себе роль шефа убрать нельзя');
+    if (self && !active) return fail('bad', 'Себе доступ закрыть нельзя');
+
+    var details = [];
+    if (at < 0) {
+      rows.push({ name: name, pin: pin, role: ROLE_WORD[newRole], active: active ? 'да' : 'нет' });
+      details.push('роль: ' + ROLE_HUMAN[newRole]);
+    } else {
+      var r = rows[at], oldRole = role(r.role), oldActive = isActive(r.active);
+      if (str(r.name) !== name) details.push('имя: ' + str(r.name) + ' → ' + name);
+      if (oldRole !== newRole) details.push('роль: ' + ROLE_HUMAN[oldRole] + ' → ' + ROLE_HUMAN[newRole]);
+      if (pin && pin !== str(r.pin)) details.push('PIN сменён');
+      if (oldActive !== active) details.push(active ? 'доступ открыт' : 'доступ закрыт');
+      if (!details.length) return { ok: true, unchanged: true };
+      r.name = name; r.role = ROLE_WORD[newRole]; r.active = active ? 'да' : 'нет';
+      if (pin) r.pin = pin;
+    }
+    db.set('users', rows);
+    db.add('log', { time: nowIso(), user: user.name, cardId: '', cardName: name,
+      action: at < 0 ? 'Новый сотрудник' : 'Сотрудник изменён', details: details.join('; ') });
+    // свой PIN или имя сменил — старый вход больше не действует
+    return { ok: true, relogin: !!(self && (name !== orig || (pin && details.indexOf('PIN сменён') >= 0))) };
   }
 
   // ---------- чтение ----------
@@ -398,7 +462,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listStaff: listStaff, saveStaff: saveStaff,
     index: index, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

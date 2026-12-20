@@ -404,6 +404,9 @@
   .me-card .olly-rings{margin:0;color:var(--accent);position:absolute;right:-19px;top:50%;transform:translateY(-50%);width:164px;opacity:.6;pointer-events:none}
   .me-card .me-nums{position:relative;z-index:1}
   @media(max-width:360px){.me-card .olly-rings{width:116px}.demo-bar + .login-head{padding-top:18px}}
+  .item-row.off .item-name{color:var(--ink-soft);}
+  .role-hint{font-size:13px; color:var(--ink-soft); margin:8px 4px 0;}
+  .seg button:disabled{opacity:.35; cursor:default;}
 </style>
 </head>
 <body>
@@ -420,7 +423,7 @@
    ===================================================================== */
 var APP_NAME = 'Olly plus';
 var EXEC_URL = 'https://script.google.com/macros/s/AKfycbweso4krwK_YTN4nB8YZ1hPm2uGThJa-NSB9_vf4VOyBAbdAH-M1BFocKOEU3e_XoHndQ/exec';
-var DEMO = !EXEC_URL;
+var DEMO = !EXEC_URL || /[?&]demo\b/.test(location.search);
 
 /* ---------- мелочи ---------- */
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -518,6 +521,8 @@ var Demo = (function(){
         return r2;
       case 'getLog': return Core.getLog(db, user);
       case 'getViews': return Core.getViews(db, user);
+      case 'listStaff': return Core.listStaff(db, user);
+      case 'saveStaff': return Core.saveStaff(db, user, p);
     }
     return {error:'unknown', message:'Неизвестное действие'};
   }
@@ -586,6 +591,7 @@ function route(){
   if(parts[0]==='trash') return {view:'trash'};
   if(parts[0]==='log') return {view:'log'};
   if(parts[0]==='views') return {view:'views'};
+  if(parts[0]==='staff') return {view:'staff'};
   if(parts[0]==='me') return {view:'me'};
   return {view:'list'};
 }
@@ -603,9 +609,9 @@ window.addEventListener('scroll', function(){ if(auth && route().view==='list' &
 var loginState = {users:null, name:null, pin:'', error:'', busy:false};
 function logout(){
   saveAuth(null);
-  state.index=null; state.cards={}; state.edit=null; state.log=null; state.views=null;
+  state.index=null; state.cards={}; state.edit=null; state.log=null; state.views=null; state.staff=null;
   loginState = {users:null, name:null, pin:'', error:'', busy:false};
-  if(location.hash) history.replaceState(null, '', location.pathname);
+  if(location.hash) history.replaceState(null, '', location.pathname+location.search);
   render();
 }
 function renderLogin(){
@@ -621,7 +627,7 @@ function renderLogin(){
       .catch(function(e){ loginState.users=[]; loginState.error=e.message; renderLogin(); });
     return;
   }
-  if(!loginState.users.length) html += '<div class="hint">Пользователей пока нет. Шеф добавляет их в таблицу, лист «Пользователи».</div>';
+  if(!loginState.users.length) html += '<div class="hint">Пользователей пока нет. Впиши PIN шефу в таблице, лист «Пользователи», дальше сотрудников можно добавлять в приложении.</div>';
   else{
     html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444':'')+'</div><div class="login-users">';
     loginState.users.forEach(function(n){ html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-u="'+esc(n)+'">'+esc(n)+'</button>'; });
@@ -689,6 +695,7 @@ var ICONS = {
   eye:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   reset:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/>',
   exit:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+  team:'<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c1-3.1 3.3-4.7 6-4.7s5 1.6 6 4.7"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17.6 14.9c1.6.6 2.7 2.1 3.4 4.6"/>',
   spark:'<path d="M12 2.5c.6 5.2 4.3 8.9 9.5 9.5-5.2.6-8.9 4.3-9.5 9.5-.6-5.2-4.3-8.9-9.5-9.5 5.2-.6 8.9-4.3 9.5-9.5z"/>'
 };
 function ic(name){ return '<svg class="i" viewBox="0 0 24 24">'+ICONS[name]+'</svg>'; }
@@ -839,6 +846,7 @@ function renderProfile(){
     html += '<div class="menu-group">'+
       '<button data-m="new">'+ic('plus')+'<span class="lbl">Новая техкарта</span>'+ic('chev')+'</button>'+
       '<button data-m="log">'+ic('log')+'<span class="lbl">Журнал правок</span>'+ic('chev')+'</button>'+
+      (isAdmin()?'<button data-m="staff">'+ic('team')+'<span class="lbl">Сотрудники</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="views">'+ic('eye')+'<span class="lbl">Кто что смотрел</span>'+ic('chev')+'</button>':'')+
       '<button data-m="trash">'+ic('trash')+'<span class="lbl">Корзина</span>'+(trash?'<span class="cnt">'+trash+'</span>':'')+ic('chev')+'</button></div>';
   }
@@ -846,6 +854,78 @@ function renderProfile(){
     '<button data-m="logout" class="danger">'+ic('exit')+'<span class="lbl">Выйти</span></button></div>';
   html += '<div class="edit-info">'+esc(APP_NAME)+' · '+esc(roleName(u.role))+'</div></main>'+tabbar('me');
   $('root').innerHTML = html;
+}
+
+/* ---------- СОТРУДНИКИ (только шеф) ---------- */
+var ROLES = [['admin','Шеф'],['sous','Су-шеф'],['cook','Повар'],['waiter','Официант']];
+var ROLE_HINT = {admin:'Всё, включая сотрудников и просмотры', sous:'Видит и правит все техкарты', cook:'Только смотрит техкарты, с водяным знаком', waiter:'Только раздел для зала'};
+function loadStaff(){
+  return api('listStaff').then(function(r){ state.staff=r; render(); }).catch(function(e){ if(e.message!=='auth') toast(e.message); });
+}
+function staffRow(u, i){
+  var sub = esc(roleName(u.role));
+  if(u.name===state.staff.me) sub += ' · это ты';
+  if(!u.hasPin) sub += ' · <span class="warn">нет PIN, не может войти</span>';
+  if(!u.active) sub += ' · <span class="del">доступ закрыт</span>';
+  return '<div class="item-row'+(u.active?'':' off')+'" data-act="staff" data-i="'+i+'"><div class="item-main"><div class="item-name">'+esc(u.name)+'</div>'+
+    '<div class="item-sub">'+sub+'</div></div><span class="chev">'+ic('chev')+'</span></div>';
+}
+function renderStaff(){
+  var html = header({back:true, title:'Сотрудники'})+'<main>';
+  if(!state.staff){ $('root').innerHTML = html+'<div class="loading">Загрузка…</div></main>'; loadStaff(); return; }
+  var list = state.staff.staff, on = [], off = [];
+  list.forEach(function(u, i){ (u.active?on:off).push(staffRow(u, i)); });
+  html += '<button class="btn primary" data-act="staffNew" style="width:100%;margin:6px 0 4px">'+ic('plus')+'Добавить сотрудника</button>';
+  html += '<div class="sec-title"><span>Работают</span><span>'+on.length+'</span></div>'+(on.length?'<div class="item-list">'+on.join('')+'</div>':emptyBox('Никого нет',''));
+  if(off.length) html += '<div class="sec-title"><span>Доступ закрыт</span><span>'+off.length+'</span></div><div class="item-list">'+off.join('')+'</div>';
+  html += '<div class="edit-info">Закрыл доступ или сменил PIN — человек сразу вылетает из приложения на всех телефонах.</div>';
+  $('root').innerHTML = html+'</main>';
+}
+function staffSheet(u){
+  var isNew = !u, self = !!u && u.name===state.staff.me;
+  var f = {name: u?u.name:'', role: u?u.role:'cook', pin:'', active: u?u.active:true};
+  function body(){
+    var h = '<h2>'+(isNew?'Новый сотрудник':esc(u.name))+'</h2>';
+    h += '<div class="field"><label>Имя</label><input type="text" id="sfName" maxlength="40" autocomplete="off" placeholder="Например, Айдос" value="'+esc(f.name)+'"></div>';
+    h += '<div class="field"><label>Роль</label><div class="seg">'+ROLES.map(function(r){
+      var dis = self && r[0]!=='admin';
+      return '<button type="button" data-role="'+r[0]+'" class="'+(f.role===r[0]?'sel':'')+'"'+(dis?' disabled':'')+'>'+r[1]+'</button>';
+    }).join('')+'</div><div class="role-hint">'+esc(ROLE_HINT[f.role])+(self?' · свою роль поменять нельзя':'')+'</div></div>';
+    h += '<div class="field"><label>'+(isNew?'PIN для входа':'Новый PIN')+'</label><input type="text" id="sfPin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="'+(isNew?'4–8 цифр':(u.hasPin?'пусто — оставить прежний':'4–8 цифр, сейчас PIN нет'))+'" value="'+esc(f.pin)+'"></div>';
+    h += '<div class="login-err" id="sfErr"></div>';
+    h += '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" data-save>'+(isNew?'Добавить':'Сохранить')+'</button></div>';
+    if(!isNew && !self) h += '<button class="btn '+(f.active?'danger':'ghost')+'" data-toggle style="width:100%;margin-top:10px">'+(f.active?'Закрыть доступ':'Вернуть доступ')+'</button>';
+    return h;
+  }
+  function bind(ov){
+    var nm = ov.querySelector('#sfName'), pn = ov.querySelector('#sfPin');
+    nm.oninput = function(){ f.name = nm.value; };
+    pn.oninput = function(){ pn.value = pn.value.replace(/\D/g,'').slice(0,8); f.pin = pn.value; };
+    ov.querySelectorAll('[data-role]').forEach(function(b){ b.onclick = function(){ f.role = b.getAttribute('data-role'); redraw(); }; });
+    ov.querySelector('[data-x]').onclick = closeSheet;
+    ov.querySelector('[data-save]').onclick = function(){ submit(f.active); };
+    var tg = ov.querySelector('[data-toggle]');
+    if(tg) tg.onclick = function(){
+      if(f.active) confirmSheet('Закрыть доступ?', esc(u.name)+' сразу выйдет из приложения и не сможет войти. История просмотров и правок останется.', 'Закрыть доступ', true, function(){ submit(false); });
+      else submit(true);
+    };
+    if(isNew) setTimeout(function(){ nm.focus(); }, 50);
+  }
+  function redraw(){ var ov=$('ov'); if(!ov) return; ov.querySelector('.sheet').innerHTML = body(); bind(ov); }
+  function submit(active){
+    var err = function(m){ var e=$('sfErr'); if(e) e.textContent=m; else toast(m); };
+    if(!f.name.trim()) return err('Впиши имя');
+    if(isNew && !f.pin) return err('Придумай PIN');
+    if(f.pin && !/^\d{4,8}$/.test(f.pin)) return err('PIN — от 4 до 8 цифр');
+    var btn = $('ov') && $('ov').querySelector('[data-save]'); if(btn){ btn.disabled=true; btn.textContent='Сохраняю…'; }
+    api('saveStaff', {orig: isNew?'':u.name, name:f.name.trim(), role:f.role, pin:f.pin, active:active}).then(function(r){
+      closeSheet();
+      if(r.relogin){ toast('Данные входа изменены — войди заново'); logout(); return; }
+      toast(r.unchanged ? 'Без изменений' : isNew ? 'Добавлен: '+f.name.trim()+' · PIN '+f.pin : active ? 'Сохранено' : 'Доступ закрыт');
+      state.staff = null; loginState.users = null; render();
+    }).catch(function(e){ if(btn){ btn.disabled=false; btn.textContent=isNew?'Добавить':'Сохранить'; } err(e.message); });
+  }
+  sheet(body(), bind);
 }
 
 /* ---------- КАРТА ---------- */
@@ -1205,6 +1285,7 @@ function profileAction(m){
   else if(m==='trash') go('#/trash');
   else if(m==='log'){ state.log=null; go('#/log'); }
   else if(m==='views'){ state.views=null; go('#/views'); }
+  else if(m==='staff'){ state.staff=null; go('#/staff'); }
   else if(m==='reset') confirmSheet('Сбросить демо?', 'Все изменения в демо удалятся, вернётся стартовый набор.', 'Сбросить', true, function(){ Demo.reset(); state.cards={}; loadIndex(); });
   else if(m==='logout') confirmSheet('Выйти?', 'Чтобы зайти снова, понадобится PIN.', 'Выйти', true, logout);
 }
@@ -1226,7 +1307,7 @@ function renderLog(){
   }
   html += state.log.length ? state.log.map(function(l){
     return '<div class="log-item"><div class="top"><span>'+esc(fmtTime(l.time))+'</span><span>'+esc(l.user)+'</span></div>'+
-      '<div class="what">'+esc(l.action)+': <a data-open="'+esc(l.cardId)+'">'+esc(l.cardName)+'</a></div>'+(l.details?'<div class="det">'+esc(l.details)+'</div>':'')+'</div>';
+      '<div class="what">'+esc(l.action)+': '+(l.cardId?'<a data-open="'+esc(l.cardId)+'">'+esc(l.cardName)+'</a>':'<b>'+esc(l.cardName)+'</b>')+'</div>'+(l.details?'<div class="det">'+esc(l.details)+'</div>':'')+'</div>';
   }).join('') : emptyBox('Правок пока не было', 'Здесь будет видно, кто, когда и что поменял');
   $('root').innerHTML = html+'</main>';
 }
@@ -1275,6 +1356,7 @@ function render(){
   else if(r.view==='trash' && canEdit()) renderTrash();
   else if(r.view==='log' && canEdit()) renderLog();
   else if(r.view==='views' && isAdmin()) renderViews();
+  else if(r.view==='staff' && isAdmin()) renderStaff();
   else if(r.view==='me') renderProfile();
   else renderList();
 }
@@ -1286,6 +1368,8 @@ document.addEventListener('click', function(ev){
   var e = state.edit;
   if(t.hasAttribute('data-open')){ go('#/c/'+encodeURIComponent(t.getAttribute('data-open'))); return; }
   if(t.hasAttribute('data-m')){ profileAction(t.getAttribute('data-m')); return; }
+  if(t.getAttribute('data-act')==='staff'){ staffSheet(state.staff.staff[+t.getAttribute('data-i')]); return; }
+  if(t.getAttribute('data-act')==='staffNew'){ staffSheet(null); return; }
   if(t.hasAttribute('data-nav')){
     var nv = t.getAttribute('data-nav');
     if(nv==='me'){ go('#/me'); return; }

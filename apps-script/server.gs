@@ -1,5 +1,5 @@
 /*
- * Olly+ — серверная часть (Google Apps Script), привязана к Google-таблице.
+ * Olly plus — серверная часть (Google Apps Script), привязана к Google-таблице.
  * Листы: «Пользователи», «Карты», «Состав», «Журнал», «Просмотры» — создаются сами.
  * Фото лежат на Google Диске в папке «Техкарты — фото» (создаётся сама).
  *
@@ -32,7 +32,7 @@ function setup() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.action) return handleApi_(p.action, p, p.token);
-  return ContentService.createTextOutput('Olly+: сервер работает');
+  return ContentService.createTextOutput('Olly plus: сервер работает');
 }
 
 function doPost(e) {
@@ -59,6 +59,8 @@ function handleApi_(action, payload, token) {
       else if (action === 'removePhoto') result = withLock_(function () { return replacePhoto_(db, user, String(payload.cardId), ''); });
       else if (action === 'getLog') result = Core.getLog(db, user);
       else if (action === 'getViews') result = Core.getViews(db, user);
+      else if (action === 'listStaff') result = Core.listStaff(db, user);
+      else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
     }
   } catch (err) {
