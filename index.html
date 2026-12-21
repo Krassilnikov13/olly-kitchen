@@ -525,6 +525,39 @@
   .list .dish-image.no-pic .olly-rings{inset:16% auto auto 14%}
   .dish-mini svg.i{display:none}
   .list .dish-mini svg.i{display:block;color:var(--ink-dim);width:16px;height:16px;flex:none}
+
+  /* ---------- ПОВОРОТ ЭКРАНА И ПЛАНШЕТЫ ---------- */
+  /* Телефон боком: используем всю ширину, компактная панель снизу, карточки ниже, чтобы влезали в высоту */
+  @media (orientation:landscape) and (max-height:540px){
+    #root{max-width:none; padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right);}
+    .page-head{padding-top:calc(10px + env(safe-area-inset-top));}
+    h1.large{font-size:24px; line-height:30px; margin-top:4px;}
+    main{padding-bottom:calc(84px + env(safe-area-inset-bottom));}
+    .ph{flex-basis:clamp(200px,30vw,280px); aspect-ratio:4/3;}
+    .rail.single .ph{flex-basis:min(420px,60vw); aspect-ratio:16/9;}
+    .rail .ph-t{padding:40px 14px 14px;}
+    .cover:before{height:min(46vh,160px);}
+    .category-items.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));}
+    .tabbar{height:52px; bottom:calc(8px + env(safe-area-inset-bottom)); width:min(520px,calc(100% - 32px));}
+    .tabbar:before{height:40px;}
+    .tabbar button{height:40px; flex-direction:row; gap:7px;}
+    .tabbar button span{font-size:13px;}
+    .float-add{bottom:calc(72px + env(safe-area-inset-bottom)); right:calc(20px + env(safe-area-inset-right)); width:48px; height:48px;}
+    .sheet{max-height:92vh; padding-top:16px;}
+  }
+  /* Планшет или большой экран: шире колонка, больше карточек в ряд */
+  @media (min-width:768px) and (min-height:541px){
+    #root{max-width:min(1040px,100%);}
+    main{padding-left:28px; padding-right:28px;}
+    .page-head{padding-left:28px; padding-right:28px;}
+    .rail{margin-left:-28px; margin-right:-28px; padding:0 28px; scroll-padding-inline:28px;}
+    .chips{margin-left:-28px; margin-right:-28px; padding-left:28px; padding-right:28px;}
+    .ph{flex-basis:300px;}
+    .rail.single .ph{flex-basis:min(560px,100%);}
+    .category-items.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));}
+    .cover:before{height:min(36vh,320px);}
+    .float-add{right:max(28px, calc(50vw - 492px));}
+  }
 </style>
 </head>
 <body>
