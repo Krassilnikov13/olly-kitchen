@@ -526,6 +526,11 @@
   .dish-mini svg.i{display:none}
   .list .dish-mini svg.i{display:block;color:var(--ink-dim);width:16px;height:16px;flex:none}
 
+
+  .chip.logo-chip{display:inline-flex; align-items:center; justify-content:center; padding-left:15px; padding-right:15px;}
+  .hall-logo{display:inline-block; background:currentColor; -webkit-mask:var(--logo) center/contain no-repeat; mask:var(--logo) center/contain no-repeat;}
+  .hall-logo.olly{--logo:url(icons/hall-olly.png); width:37px; height:17px;}
+  .hall-logo.lp{--logo:url(icons/hall-lp.png); width:134px; height:9.5px;}
   /* ---------- ПОВОРОТ ЭКРАНА И ПЛАНШЕТЫ ---------- */
   /* Телефон боком: используем всю ширину, компактная панель снизу, карточки ниже, чтобы влезали в высоту */
   @media (orientation:landscape) and (max-height:540px){
@@ -967,6 +972,9 @@ function badgesFor(c){
   if(c.deleted) b += '<span class="badge del">В корзине</span>';
   return b;
 }
+// Логотипы залов вместо текста на кнопках (маска: цвет берётся от кнопки — белый или чёрный на активной)
+var HALL_LOGO={'Olly':'olly','London Prime':'lp'};
+function hallLabel(key,text){ return HALL_LOGO[key]?'<span class="hall-logo '+HALL_LOGO[key]+'" aria-hidden="true"></span>':esc(text); }
 function hallsText(h){ var a=(h||'').split(',').filter(Boolean); return a.length===2 ? 'Оба зала' : a.join(''); }
 function rowHtml(c, inSearch){
   var sub = [];
@@ -1046,7 +1054,7 @@ function renderListBody(){
       return '<button class="'+(state.station===s[0]?'sel':'')+'" aria-pressed="'+(state.station===s[0])+'" data-station="'+s[0]+'">'+s[1]+'</button>';
     }).join('')+'</div>';
     html += '<div class="chips">'+[['all','Все залы'],['Olly','Olly'],['London Prime','London Prime']].map(function(h){
-      return '<button class="chip'+(state.hall===h[0]?' active':'')+'" data-hall="'+h[0]+'">'+h[1]+'</button>';
+      return '<button class="chip'+(state.hall===h[0]?' active':'')+(HALL_LOGO[h[0]]?' logo-chip':'')+'" data-hall="'+h[0]+'" aria-label="'+h[1]+'">'+hallLabel(h[0],h[1])+'</button>';
     }).join('')+'</div>';
     if(state.hall!=='all') list = list.filter(function(c){ return (c.halls||'').split(',').indexOf(state.hall)>=0; });
   }else{
