@@ -578,6 +578,35 @@
     .cover:before{height:min(36vh,320px);}
     .float-add{right:max(28px, calc(50vw - 492px));}
   }
+  /* Компьютер (Mac): на весь экран, меню слева, техкарта в две колонки */
+  @media (min-width:1100px) and (hover:hover) and (pointer:fine){
+    body:has(.tabbar){padding-left:112px;}
+    #root{max-width:none;}
+    body[data-view=login] #root{max-width:560px;}
+    main,.page-head{padding-left:36px; padding-right:40px;}
+    .navbar{padding-left:26px; padding-right:30px;}
+    main{padding-bottom:60px;}
+    .rail{margin-left:-36px; margin-right:-40px; padding:0 40px 0 36px; scroll-padding-inline:36px;}
+    .chips{margin-left:-36px; margin-right:-40px; padding-left:36px; padding-right:40px;}
+    .search-wrap,.station-seg{max-width:760px;}
+    .ph{flex-basis:290px;}
+    .rail.single .ph{flex-basis:560px;}
+    .category-items.grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:22px 16px;}
+    .tabbar{left:20px; top:50%; bottom:auto; transform:translateY(-50%); width:80px; height:auto; flex-direction:column; padding:6px; border-radius:30px; gap:0;}
+    .tabbar button{flex:none !important; height:66px; width:100%;}
+    .tabbar:before{width:calc(100% - 12px); height:66px; left:6px; top:6px; transform:translateY(var(--to)); animation:slideTabV .24s cubic-bezier(.2,.7,.2,1);}
+    @keyframes slideTabV{from{transform:translateY(var(--from))}}
+    .float-add{right:32px; bottom:32px;}
+    .card-cols{display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:0 40px; align-items:start;}
+    .col-b{position:sticky; top:84px;}
+    .col-b > .sec-title:first-child{margin-top:4px;}
+    .cover:before{height:min(42vh,380px);}
+    body[data-view=edit] main{max-width:900px; margin:0 auto; width:100%; box-sizing:border-box;}
+
+    .ph:hover,.dish-mini:hover .dish-image{filter:brightness(1.12);}
+    .item-row:hover,.used-in button:hover{background:var(--card2);}
+    .chip:hover:not(.active),.seg button:hover:not(.sel){background:#3a3a40;}
+  }
 </style>
 </head>
 <body>
@@ -773,7 +802,21 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='21.12 · залы-логотипы';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='21.12 · mac';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+// Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
+document.addEventListener('keydown',function(e){
+  var tag=(e.target&&e.target.tagName)||'';
+  var typing=/INPUT|TEXTAREA|SELECT/.test(tag);
+  if((e.key==='/'&&!typing)||((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K'))){
+    var q=document.getElementById('q');
+    if(q){e.preventDefault();q.focus();q.select();}
+    else if(auth&&route().view!=='edit'){e.preventDefault();location.hash='#/';setTimeout(function(){var q2=document.getElementById('q');if(q2)q2.focus();},60);}
+    return;
+  }
+  if(e.key==='Escape'&&!typing&&!document.querySelector('.sheet')){
+    var b=document.querySelector('.nav-back'); if(b){e.preventDefault();b.click();}
+  }
+});
 /* ---------- СОСТОЯНИЕ ---------- */
 // Цех теперь не вкладка, а фильтр внутри «Меню»: Все · Горячий · Холодный (запоминается на телефоне)
 var STATIONS=[['all','Все'],['hot','Горячий'],['cold','Холодный']];
@@ -1510,6 +1553,7 @@ function renderCard(id){
   html+='<div id="wakeLabel"></div>';
   if(c.pending)html+='<div class="notice"><div>Обновлено<small>'+esc(fmtTime(c.changedAt))+'</small></div><button id="ack">Ознакомился</button></div>';
   if(c.deleted) html += '<div class="deleted-bar"><span>Карта в корзине</span><button class="btn primary small" data-act="restore" data-id="'+esc(c.id)+'">Восстановить</button></div>';
+  html += '<div class="card-cols"><div class="col-a">';
   // обложка 16:9 с названием внизу; без фото — просто заголовок на чёрном
   if(c.photoId) html += '<div class="cover"><img src="'+esc(photoUrl(c.photoId))+'" data-pid="'+esc(c.photoId)+'" onerror="railImgFail(this)" alt="">'+
     '<button class="zoom-open" data-act="zoom" aria-label="Рассмотреть фото"></button>'+
@@ -1557,6 +1601,7 @@ function renderCard(id){
   html += '<div class="sec-title"><span>Состав</span><span>'+rows.length+' поз.</span></div>';
   if(!rows.length) html += emptyBox('Состав не заполнен', canEdit()?'Нажми «Редактировать» внизу':'Шеф ещё не внёс рецептуру');
   else html += '<div id="compBox">'+compTable(rows, factor)+'</div>';
+  html += '</div><div class="col-b">';
   // технология
   if(c.tech) html += '<div class="sec-title"><span>Технология</span></div><div class="tech">'+esc(c.tech)+'</div>';
   // входит в
@@ -1570,7 +1615,7 @@ function renderCard(id){
       (c.deleted?'':'<button class="btn danger" data-act="delete" data-id="'+esc(c.id)+'">Удалить</button>')+'</div></div>';
     if(c.updatedAt) html += '<div class="edit-info">Изменено '+esc(fmtTime(c.updatedAt))+(c.updatedBy?' · '+esc(c.updatedBy):'')+'</div>';
   }
-  html += '</main>';
+  html += '</div></div></main>';
   if(!canEdit()) html += '<div class="wm" id="wm"></div>';
   root.innerHTML = html;
   if($('wm')) $('wm').style.backgroundImage = watermark();
@@ -1993,6 +2038,7 @@ function renderWaiter(){
 /* ---------- ГЛАВНЫЙ РЕНДЕР ---------- */
 function render(){
   closeSheet();
+  document.body.setAttribute('data-view', auth ? route().view : 'login');
   document.body.classList.toggle('protect', !!auth && !canEdit());
   if(!auth){ renderLogin(); return; }
   if(me().role==='waiter'||(canEdit()&&route().view==='service')){renderWaiter();return;}
