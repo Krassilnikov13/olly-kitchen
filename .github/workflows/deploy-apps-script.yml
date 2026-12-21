@@ -1,0 +1,89 @@
+# Автодеплой сервера в Google Apps Script.
+# При каждом пуше в main, если менялся серверный код, собирает apps-script/Code.gs,
+# заливает его в проект Apps Script и обновляет ТОТ ЖЕ веб-деплой (ссылка /exec не меняется).
+# Ключ clasp лежит в секрете репозитория CLASPRC (содержимое ~/.clasprc.json после `clasp login`).
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - core.js
+      - lab.js
+      - apps-script/server.gs
+      - apps-script/lab.gs
+      - tools/build-gs.sh
+      - .github/workflows/deploy-apps-script.yml
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SCRIPT_ID: 1xMuyXyZ-jJs8JpxC7NO_TQ8xC6YxJHKuG87RNCZ5sGFvVDhPBG7a3rC1
+      DEPLOYMENT_ID: AKfycbweso4krwK_YTN4nB8YZ1hPm2uGThJa-NSB9_vf4VOyBAbdAH-M1BFocKOEU3e_XoHndQ
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@3.4.1
+
+      - name: Credentials
+        env:
+          CLASPRC: ${{ secrets.CLASPRC }}
+        run: |
+          if [ -z "$CLASPRC" ]; then echo "::error::Нет секрета CLASPRC"; exit 1; fi
+          printf '%s' "$CLASPRC" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+          node -e 'JSON.parse(require("fs").readFileSync(process.env.HOME+"/.clasprc.json","utf8"))' \
+            || { echo "::error::CLASPRC — не JSON. Скопируй ~/.clasprc.json заново (pbcopy < ~/.clasprc.json)"; exit 1; }
+
+      - name: Build Code.gs
+        run: sh tools/build-gs.sh
+
+      - name: Pull current project (manifest and file list)
+        run: |
+          mkdir -p deploy
+          cd deploy
+          printf '{"scriptId":"%s","rootDir":".","scriptExtensions":[".gs"]}\n' "$SCRIPT_ID" > .clasp.json
+          clasp pull
+          echo "Файлы в проекте Apps Script:"; ls -1
+          # Защита: в проекте должен быть только Code.gs (+ манифест). Иначе другой файл
+          # с теми же функциями сломает сервер — лучше остановиться и разобраться.
+          extra=$(ls -1 | grep -v -x -e Code.gs -e appsscript.json || true)
+          if [ -n "$extra" ]; then echo "::error::В проекте есть другие файлы: $extra"; exit 1; fi
+          # Манифест должен содержать настройки веб-приложения, иначе деплой может их потерять.
+          node -e 'const m=require("./appsscript.json"); if(!m.webapp){console.error("no webapp section");process.exit(1)} console.log("webapp:",JSON.stringify(m.webapp), "timeZone:", m.timeZone)'
+
+      - name: Push Code.gs
+        run: |
+          cp apps-script/Code.gs deploy/Code.gs
+          cd deploy
+          clasp push
+
+      - name: Update web app deployment (same URL)
+        run: |
+          cd deploy
+          clasp update-deployment "$DEPLOYMENT_ID" -d "auto ${GITHUB_SHA::7}"
+
+      - name: Check server answers
+        run: |
+          sleep 5
+          out=$(curl -sL "https://script.google.com/macros/s/$DEPLOYMENT_ID/exec")
+          echo "$out" | head -c 300; echo
+          echo "$out" | grep -q "Olly plus" || { echo "::error::Сервер не ответил как ожидалось"; exit 1; }
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
