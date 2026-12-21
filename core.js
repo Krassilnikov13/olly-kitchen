@@ -155,6 +155,12 @@ var Core = (function () {
   function listUserNames(db) {
     return users(db).filter(function (u) { return u.active && u.pin; }).map(function (u) { return u.name; });
   }
+  // роль по-русски для экрана входа (под именем мелко): {Вадим:'шеф', …}
+  function listUserRoles(db) {
+    var out = {};
+    users(db).filter(function (u) { return u.active && u.pin; }).forEach(function (u) { out[u.name] = ROLE_HUMAN[u.role] || ''; });
+    return out;
+  }
 
   // ---------- сотрудники (только шеф) ----------
   var ROLE_WORD = { admin: 'админ', sous: 'су-шеф', cook: 'повар', waiter: 'официант' };
@@ -631,7 +637,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

@@ -45,7 +45,7 @@ function handleApi_(action, payload, token) {
   var result;
   try {
     var db = sheetDb_();
-    if (action === 'listUsers') result = { users: Core.listUserNames(db) };
+    if (action === 'listUsers') result = { users: Core.listUserNames(db), roles: Core.listUserRoles(db) };
     else if (action === 'login') result = login_(db, payload.name, payload.pin);
     else {
       var user = userFromToken_(db, token);

@@ -546,6 +546,12 @@
   .list .dish-image .halls{display:none;}
   [data-hall-t]{display:inline-flex; align-items:center; justify-content:center;}
   .app-build{text-align:center; color:var(--ink-dim); font-size:12px; margin:18px 0 6px;}
+  .person{display:flex; flex-direction:column; align-items:flex-start; gap:1px; min-width:0;}
+  .person-role{font-size:12.5px; color:var(--ink-dim); font-weight:500; letter-spacing:.01em;}
+  .eyebrow .who{display:flex; flex-direction:column; align-items:flex-end; line-height:1.15;}
+  .eyebrow .who .person-role{font-size:11.5px; margin-top:2px;}
+  .person-role::first-letter,.head-role::first-letter{text-transform:uppercase;}
+  .head-role{font-size:15px; color:var(--ink-soft); margin-top:4px; font-weight:500;}
   /* ---------- ПОВОРОТ ЭКРАНА И ПЛАНШЕТЫ ---------- */
   /* Телефон боком: используем всю ширину, компактная панель снизу, карточки ниже, чтобы влезали в высоту */
   @media (orientation:landscape) and (max-height:540px){
@@ -703,7 +709,7 @@ var Demo = (function(){
   function handle(action, p, token){
     load();
     var db = makeDb();
-    if(action==='listUsers') return {users: Core.listUserNames(db)};
+    if(action==='listUsers') return {users: Core.listUserNames(db), roles: Core.listUserRoles(db)};
     if(action==='login'){
       var u = Core.findUser(db, p.name);
       if(!u || u.pin!==String(p.pin||'').trim()) return {error:'bad_pin', message:'Неверный PIN'};
@@ -802,7 +808,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='21.12 · mac';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='21.12 · роли';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -893,14 +899,14 @@ function renderLogin(){
   if(loginState.users===null){
     html += '<div class="loading" style="padding:30px 0">Загрузка…</div></div>';
     root.innerHTML = html;
-    api('listUsers').then(function(r){ loginState.users = r.users||[]; renderLogin(); })
+    api('listUsers').then(function(r){ loginState.users = r.users||[]; loginState.roles = r.roles||{}; renderLogin(); })
       .catch(function(e){ loginState.users=[]; loginState.error=e.message; renderLogin(); });
     return;
   }
   if(!loginState.users.length) html += '<div class="hint">Пользователей пока нет. Впиши PIN шефу в таблице, лист «Пользователи», дальше сотрудников можно добавлять в приложении.</div>';
   else{
     html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444':'')+'</div><div class="login-users">';
-    loginState.users.forEach(function(n){ html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-u="'+esc(n)+'">'+esc(n)+'</button>'; });
+    loginState.users.forEach(function(n){ var rl=(loginState.roles||{})[n]; html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-u="'+esc(n)+'"><span class="person"><span class="person-name">'+esc(n)+'</span>'+(rl?'<small class="person-role">'+esc(rl)+'</small>':'')+'</span></button>'; });
     html += '</div>';
     if(loginState.name) html += '<input type="password" inputmode="numeric" autocomplete="off" class="login-pin" id="pin" placeholder="PIN" value="'+esc(loginState.pin)+'">';
   }
@@ -1010,8 +1016,8 @@ function header(opts){
   return demoBar()+'<div class="navbar'+(opts.recipe?' recipe':'')+'"><button class="nav-back" data-act="back" aria-label="Назад">'+ic('back')+'</button><div class="nav-title">'+esc(opts.title||'')+'</div>'+(opts.recipe?'<button id="kitchenToggle">На кухне</button>':'')+'</div>';
 }
 // главные экраны: крупный заголовок, как в ABR+
-function pageHead(title){
-  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=rings1" alt="">'+brandHtml()+'<span class="who">'+esc(me().name)+'</span></div><h1 class="large">'+esc(title)+'</h1></div>';
+function pageHead(title, sub){
+  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=rings1" alt="">'+brandHtml()+'<span class="who"><span class="person-name">'+esc(me().name)+'</span>'+(me().role?'<small class="person-role">'+esc(roleName(me().role))+'</small>':'')+'</span></div><h1 class="large">'+esc(title)+'</h1>'+(sub?'<div class="head-role">'+esc(sub)+'</div>':'')+'</div>';
 }
 var NAV = [{key:'menu', label:'Меню'}, {key:'special',label:'Special'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
 function tabbar(active){
@@ -1214,7 +1220,7 @@ function railImgFail(img){ if(!img.dataset.fb && img.getAttribute('data-pid').in
 /* ---------- ПРОФИЛЬ ---------- */
 function renderProfile(){
   var u = me();
-  var html = pageHead(u.name)+'<main>';
+  var html = pageHead(u.name, roleName(u.role))+'<main>';
   var total = (state.index||[]).filter(function(c){ return !c.deleted; });
   var pf = total.filter(function(c){ return c.type==='pf'; }).length;
   var empty = total.filter(function(c){ return c.type==='dish' && !c.ing; }).length;
