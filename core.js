@@ -11,13 +11,14 @@ var Core = (function () {
   var TABLES = {
     users: ['name', 'pin', 'role', 'active'],
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
-            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime'],
+            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime','prep'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
     acks: ['time','user','cardId','cardName','revision','changedAt'],
+    acts: ['id','time','user','cardId','cardName','product','unit','gross','net','waste','note'],
     views: ['time', 'user', 'cardId', 'cardName']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -254,6 +255,62 @@ var Core = (function () {
     return {ok:true};
   }
 
+  // ---------- зачистки ----------
+  // ПФ-«зачистка»: сырьё → чистый продукт (авокадо чищ., вырезка, лук…). prep: 'clean' — зачистка,
+  // 'pf' — обычный ПФ (выбрано вручную), '' — само: ПФ из одного продукта считается зачисткой.
+  function isClean(c, rowsOfCard) {
+    if (c.type !== 'pf') return false;
+    var p = str(c.prep);
+    if (p === 'clean') return true;
+    if (p === 'pf') return false;
+    return rowsOfCard.length === 1 && !str(rowsOfCard[0].refCardId);
+  }
+  function round1(n) { return Math.round(n * 10) / 10; }
+  // Акт разбора: пришло (брутто) → чистый вес (нетто), отход и выход считаются сами. Заполнять могут и повара.
+  function saveAct(db, user, p) {
+    if (!user || user.role === 'waiter') return fail('forbidden', 'Нет доступа');
+    p = p || {};
+    var c = db.get('cards').filter(function (x) { return x.id === str(p.cardId) && !x.deleted; })[0];
+    if (!c || c.type !== 'pf') return fail('not_found', 'Карта не найдена');
+    var gross = num(p.gross), net = num(p.net);
+    if (!(gross > 0)) return fail('bad', 'Укажи, сколько пришло (брутто)');
+    if (!(net > 0)) return fail('bad', 'Укажи чистый вес (нетто)');
+    if (net > gross) return fail('bad', 'Чистый вес не может быть больше брутто');
+    var unit = UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : 'г';
+    var act = { id: newId('a'), time: nowIso(), user: user.name, cardId: c.id, cardName: str(c.name),
+      product: str(p.product).slice(0, 120), unit: unit, gross: gross, net: net,
+      waste: Math.round((gross - net) * 1000) / 1000, note: str(p.note).slice(0, 300) };
+    db.add('acts', act);
+    db.add('log', { time: act.time, user: user.name, cardId: c.id, cardName: str(c.name), action: 'Акт разбора',
+      details: 'Брутто ' + gross + ' ' + unit + ' → нетто ' + net + ' ' + unit + ', выход ' + round1(net / gross * 100) + '%' + (act.note ? '; ' + act.note : '') });
+    return { ok: true, id: act.id };
+  }
+  function deleteAct(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'Удалить акт может только шеф или су-шеф');
+    var all = db.get('acts'), a = all.filter(function (x) { return x.id === str(p.id); })[0];
+    if (!a) return fail('not_found', 'Акт не найден');
+    db.set('acts', all.filter(function (x) { return x.id !== a.id; }));
+    db.add('log', { time: nowIso(), user: user.name, cardId: a.cardId, cardName: a.cardName, action: 'Акт удалён',
+      details: 'Акт от ' + str(a.time).slice(0, 10) + ' (' + a.user + '): брутто ' + a.gross + ' → нетто ' + a.net + ' ' + a.unit });
+    return { ok: true };
+  }
+  // Перенести выход из акта в техкарту зачистки: нетто строки сохраняем, брутто пересчитываем по выходу акта.
+  function applyAct(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'Менять техкарту может только шеф или су-шеф');
+    var a = db.get('acts').filter(function (x) { return x.id === str(p.id); })[0];
+    if (!a) return fail('not_found', 'Акт не найден');
+    var res = card(db, user, a.cardId);
+    if (res.error) return res;
+    if (res.rows.length !== 1 || res.rows[0].refCardId) return fail('bad', 'Пересчёт работает для зачистки из одного продукта');
+    var ratio = num(a.net) / num(a.gross);
+    if (!(ratio > 0)) return fail('bad', 'В акте нет веса');
+    var r = res.rows[0];
+    var net = r.net !== '' ? r.net : (res.card.yield !== '' ? res.card.yield : num(a.net));
+    var c = res.card;
+    return save(db, user, { card: { id: c.id, type: 'pf', name: c.name, section: c.section, yield: c.yield, yieldUnit: c.yieldUnit, tech: c.tech, prep: 'clean' },
+      rows: [{ name: r.name, unit: r.unit, gross: Math.round(net / ratio * 10) / 10, net: net, note: r.note }] });
+  }
+
   // Явный список полей для зала. Состав кухни и ПФ не читаются.
   function service(db,user){
     if(!canEdit(user) && (!user || user.role!=='waiter'))return fail('forbidden','Нет доступа');
@@ -272,12 +329,13 @@ var Core = (function () {
     var edit = canEdit(user);
     var rows = db.get('rows');
     var ing = {};
-    rows.forEach(function (r) { (ing[r.cardId] = ing[r.cardId] || []).push(str(r.name)); });
+    var rowsBy = {};
+    rows.forEach(function (r) { (ing[r.cardId] = ing[r.cardId] || []).push(str(r.name)); (rowsBy[r.cardId] = rowsBy[r.cardId] || []).push(r); });
     var cards = db.get('cards').filter(function (c) { return edit || !c.deleted; }).map(function (c) {
       return {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
-        special:c.special==='да', pending: needsAck(user,c,receipts), photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
+        special:c.special==='да', clean: isClean(c, rowsBy[c.id] || []), pending: needsAck(user,c,receipts), photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
       };
     });
     var res = { cards: cards, me: me, canEdit: edit, menuOrder: MENU_ORDER };
@@ -321,18 +379,24 @@ var Core = (function () {
       .map(function (x) { return { id: x.id, name: str(x.name), type: x.type === 'pf' ? 'pf' : 'dish' }; })
       .sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); });
     if (!edit) db.add('views', { time: nowIso(), user: user.name, cardId: id, cardName: str(c.name) });
+    var clean = isClean(c, all.filter(function (r) { return r.cardId === id; }));
+    var acts = clean ? db.get('acts').filter(function (a) { return a.cardId === id; }).map(function (a) {
+      return { id: str(a.id), time: str(a.time), user: str(a.user), product: str(a.product), unit: str(a.unit) || 'г',
+        gross: num(a.gross), net: num(a.net), waste: num(a.waste), note: str(a.note) };
+    }).sort(function (x, y) { return x.time < y.time ? 1 : -1; }) : [];
     return {
       card: {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
         special:c.special==='да',hideService:edit && c.hideService==='да',
         guestIngredients:edit?str(c.guestIngredients):'',pitch:edit?str(c.pitch):'',
-        allergens:str(c.allergens),serveTime:str(c.serveTime),
+        allergens:str(c.allergens),serveTime:str(c.serveTime),prep:str(c.prep),clean:clean,
         tech: c.tech == null ? '' : String(c.tech), photoId: str(c.photoId), iikoCode: str(c.iikoCode),
         deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy), pending: needsAck(user,c,readings(db,user)), revision: str(c.revision), changedAt: str(c.changedAt)
       },
       rows: rows,
-      usedIn: usedIn
+      usedIn: usedIn,
+      acts: acts
     };
   }
 
@@ -357,6 +421,7 @@ var Core = (function () {
     if(str(old.hideService)!==c.hideService)d.push(c.hideService?'Скрыто от зала':'Открыто для зала');
     f('Аллергены', old.allergens, c.allergens);
     f('Время отдачи', old.serveTime, c.serveTime);
+    if (str(old.prep) !== str(c.prep) && c.prep) d.push(c.prep === 'clean' ? 'Отнесено к зачисткам' : 'Отнесено к обычным ПФ');
     if(str(old.pitch)!==c.pitch || str(old.guestIngredients)!==c.guestIngredients)d.push('Изменено описание для зала');
     f('Залы', old.halls, c.halls);
     if (str(num(old.yield)) + str(old.yieldUnit) !== str(c.yield) + str(c.yieldUnit)) {
@@ -419,6 +484,8 @@ var Core = (function () {
       var v=inC[k]===undefined ? (old && old[k]) : inC[k];
       c[k]=type==='dish' ? str(v).slice(0, k==='serveTime'?20:300) : '';
     });
+    var prepIn = inC.prep === undefined ? (old && old.prep) : inC.prep;
+    c.prep = type === 'pf' && (prepIn === 'clean' || prepIn === 'pf') ? prepIn : '';
     ['special','hideService','pitch','guestIngredients'].forEach(function(k){
       var value=inC[k]===undefined ? (old && old[k]) : inC[k];
       c[k]=type!=='dish'?'':(k==='special'||k==='hideService')?(value===true||value==='да'?'да':''):str(value);
@@ -564,6 +631,7 @@ var Core = (function () {
       c.pitch = x.type === 'dish' && ex ? str(ex.pitch) : '';
       c.allergens = x.type === 'dish' && ex ? str(ex.allergens) : '';
       c.serveTime = x.type === 'dish' && ex ? str(ex.serveTime) : '';
+      c.prep = x.type === 'pf' && ex ? str(ex.prep) : '';
       // версия для «Ознакомился»: меняется, только если у карты уже был состав и он поменялся
       var changed = ex && (oldRowsOf[ex.id] || []).length > 0 && signature(ex, oldRowsOf[ex.id] || []) !== signature(c, newRowsOf[x.id] || []);
       c.revision = changed ? newId('rev') : (ex ? str(ex.revision) : '');
@@ -637,7 +705,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

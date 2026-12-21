@@ -552,6 +552,28 @@
   .eyebrow .who .person-role{font-size:11.5px; margin-top:2px;}
   .person-role::first-letter,.head-role::first-letter{text-transform:uppercase;}
   .head-role{font-size:15px; color:var(--ink-soft); margin-top:4px; font-weight:500;}
+  .seg-n{opacity:.55; font-weight:500; margin-left:2px;}
+  .field-hint{font-size:13px; color:var(--ink-dim); margin:7px 4px 0; line-height:1.35;}
+  .clean-box{background:var(--card); border-radius:18px; padding:4px 16px; margin:12px 0 4px;}
+  .cb-row{display:flex; justify-content:space-between; gap:12px; padding:12px 0; font-size:15.5px; color:var(--ink-soft);}
+  .cb-row + .cb-row{border-top:1px solid var(--line);}
+  .cb-row b{color:var(--ink); font-weight:650;}
+  .acts{display:flex; flex-direction:column; gap:10px;}
+  .act{background:var(--card); border-radius:18px; padding:14px 16px;}
+  .act-top{display:flex; justify-content:space-between; gap:10px; font-size:13.5px; color:var(--ink-dim); margin-bottom:8px;}
+  .act-top b{color:var(--accent); font-size:17px;}
+  .act-nums{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:15px; color:var(--ink-soft);}
+  .act-nums b{color:var(--ink); font-weight:650;}
+  .act-note{font-size:13.5px; color:var(--ink-dim); margin-top:8px;}
+  .act-btns{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .act-btns .act-del{color:#ff6b5f;}
+  .acts-avg{font-size:14.5px; color:var(--ink-soft); margin:0 4px 10px;}
+  .acts-avg b{color:var(--ink);}
+  .acts-empty{background:var(--card); border-radius:18px; padding:16px; font-size:14.5px; color:var(--ink-soft); line-height:1.4;}
+  .act-new{width:100%; margin-top:12px;}
+  .act-calc{background:var(--card2); border-radius:14px; padding:12px 14px; font-size:14.5px; color:var(--ink-soft); margin:-2px 0 14px;}
+  .act-calc b{color:var(--ink);}
+  .act-calc.bad{color:#ff8a7a;}
   /* ---------- ПОВОРОТ ЭКРАНА И ПЛАНШЕТЫ ---------- */
   /* Телефон боком: используем всю ширину, компактная панель снизу, карточки ниже, чтобы влезали в высоту */
   @media (orientation:landscape) and (max-height:540px){
@@ -685,6 +707,10 @@ var Demo = (function(){
       if(c.name==='Рисовая каша с манго'){c.pitch='Тёплая рисовая каша со свежим манго, воздушным муссом из тахини и хрустящей фисташкой.';c.guestIngredients='Рис, манго, мусс из тахини, фисташки.';}
       if(c.name.indexOf('Картофельные драники')===0){c.pitch='Хрустящие драники подаём со сметаной и красной икрой.';c.guestIngredients='Картофельные драники, сметана, красная икра.';}
     });
+    var vyr = Core.save(db, adm, {card:{type:'pf', prep:'clean', name:'Вырезка говяжья зачищенная', section:'Горячий цех', yield:780, yieldUnit:'г', tech:NOTE+'1. Снять плёнку и жир.\n2. Отделить цепочку — в стафф.'},
+      rows:[{name:'Говядина вырезка', unit:'г', gross:1000, net:780}]});
+    Core.save(db, adm, {card:{type:'pf', name:'Авокадо чищеное', section:'Холодный цех', yield:65, yieldUnit:'г', tech:NOTE+'Снять кожуру, удалить косточку.'}, rows:[{name:'Авокадо', unit:'г', gross:100, net:65}]});
+    Core.saveAct(db, {name:'Повар', role:'cook'}, {cardId:vyr.id, gross:5200, net:3950, unit:'г', product:'Говядина вырезка', note:'Поставщик: Мясной двор'});
     Core.save(db,adm,{card:{name:'Томлёное говяжье ребро',type:'dish',special:true,halls:'Olly',section:'Горячий цех',menuSection:'Основные блюда',guestIngredients:'Говяжье ребро, мини-морковь, белокочанная капуста.',pitch:'Мягкое томлёное ребро с глазированной мини-морковью и обжаренной капустой.'},rows:[]});
     data.log = [];
     persist();
@@ -750,6 +776,9 @@ var Demo = (function(){
       case 'listStaff': return Core.listStaff(db, user);
       case 'importCards': return Core.importCards(db, user, p);
       case 'saveStaff': return Core.saveStaff(db, user, p);
+      case 'saveAct': return Core.saveAct(db, user, p);
+      case 'deleteAct': return Core.deleteAct(db, user, p);
+      case 'applyAct': return Core.applyAct(db, user, p);
     }
     return {error:'unknown', message:'Неизвестное действие'};
   }
@@ -808,7 +837,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='21.12 · роли';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='21.12 · зачистки';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -835,7 +864,7 @@ function savedTab(){
 }
 var state = {
   loading:false, index:null, ingredients:[], menuOrder:[],
-  tab: savedTab(), hall:'all', q:'', station: STATION_KEYS.indexOf(localStorage.getItem('olly.station'))>=0?localStorage.getItem('olly.station'):'all',
+  tab: savedTab(), hall:'all', q:'', pfKind: localStorage.getItem('olly.pfKind')==='clean'?'clean':'pf', station: STATION_KEYS.indexOf(localStorage.getItem('olly.station'))>=0?localStorage.getItem('olly.station'):'all',
   cards:{},          // открытые карты (только в памяти, на телефоне не сохраняются)
   scale:{},          // пересчёт по картам
   listScroll:{}, railScroll:{},  // где был список, чтобы вернуться туда же
@@ -1047,7 +1076,7 @@ function hallsInline(h){ var a=hallList(h); return a.length?'<span class="halls-
 function hallsText(h){ var a=(h||'').split(',').filter(Boolean); return a.length===2 ? 'Оба зала' : a.join(''); }
 function rowHtml(c, inSearch){
   var sub = [];
-  if(inSearch) sub.push(c.type==='pf' ? 'Полуфабрикат' : (c.section||'').replace(' цех','')+(c.menuSection?' · '+c.menuSection:''));
+  if(inSearch) sub.push(c.type==='pf' ? (c.clean?'Зачистка':'Полуфабрикат') : (c.section||'').replace(' цех','')+(c.menuSection?' · '+c.menuSection:''));
 
   else if(c.yield!=='') sub.push('Выход '+fmtNum(c.yield)+' '+c.yieldUnit);
   if(c.special)sub.unshift('Special');
@@ -1083,7 +1112,7 @@ function renderList(){
   };
 }
 function tabMatch(c, key){
-  if(key==='pf') return c.type==='pf';
+  if(key==='pf') return c.type==='pf' && (state.pfKind==='clean' ? !!c.clean : !c.clean);
   if(key==='special')return c.type==='dish' && c.special;
   return c.type==='dish' && !c.special && (state.station==='all' || c.section===STATION_SECTION[state.station]);
 }
@@ -1111,11 +1140,17 @@ function renderListBody(){
     box.innerHTML = html; return;
   }
   var list = cards.filter(function(c){ return tabMatch(c, state.tab); });
+  if(state.tab==='pf'){
+    var nPf=0,nCl=0; cards.forEach(function(c){ if(c.type==='pf'){ if(c.clean) nCl++; else nPf++; } });
+    html += '<div class="seg station-seg" role="group" aria-label="Вид ПФ">'+[['pf','ПФ',nPf],['clean','Зачистки',nCl]].map(function(k){
+      return '<button class="'+(state.pfKind===k[0]?'sel':'')+'" aria-pressed="'+(state.pfKind===k[0])+'" data-pfkind="'+k[0]+'">'+k[1]+' <span class="seg-n">'+k[2]+'</span></button>';
+    }).join('')+'</div>';
+  }
   if(state.tab==='pf' || state.tab==='special'){
     // спешлы: рядом блюда одного меню (Новогоднее, Christmas…), внутри — по алфавиту
     list.sort(function(a,b){ return (state.tab==='special' ? (a.menuSection||'').localeCompare(b.menuSection||'','ru') : 0) || a.name.localeCompare(b.name,'ru'); });
-    if(!list.length) html += state.tab==='pf' ? emptyBox('ПФ пока нет', canEdit()?'Нажми «+», чтобы создать первую карту':'Шеф ещё не добавил полуфабрикаты') : emptyBox('Special пока нет', canEdit()?'Нажми «+», чтобы добавить блюдо в Special':'Здесь появятся сезонные и праздничные блюда');
-    else if(state.tab==='pf') html += '<div class="group-head"><span>Все ПФ</span><span>'+list.length+'</span></div><div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>';
+    if(!list.length) html += state.tab==='pf' ? (state.pfKind==='clean'?emptyBox('Зачисток пока нет','Сюда попадают ПФ из одного продукта: авокадо чищ., вырезка, лук. Вид можно сменить в редакторе ПФ.'):emptyBox('ПФ пока нет', canEdit()?'Нажми «+», чтобы создать первую карту':'Шеф ещё не добавил полуфабрикаты')) : emptyBox('Special пока нет', canEdit()?'Нажми «+», чтобы добавить блюдо в Special':'Здесь появятся сезонные и праздничные блюда');
+    else if(state.tab==='pf') html += '<div class="group-head"><span>'+(state.pfKind==='clean'?'Все зачистки':'Все ПФ')+'</span><span>'+list.length+'</span></div><div class="item-list">'+list.map(function(c){ return rowHtml(c); }).join('')+'</div>';
     else html += '<div class="group-head"><span>Все Special</span><span>'+list.length+'</span></div><div class="category-items grid">'+list.map(function(c){ return miniHtml(c, true); }).join('')+'</div>';
     box.innerHTML = html; return;
   }
@@ -1551,7 +1586,7 @@ function renderCard(id){
   var data = state.cards[id];
   var idx = findIdx(id);
   var title = data && data.card ? data.card.name : (idx ? idx.name : 'Техкарта');
-  var html = header({back:true, recipe:!!(data&&data.card), title: data && data.card && data.card.type==='pf' ? 'Полуфабрикат' : 'Техкарта'});
+  var html = header({back:true, recipe:!!(data&&data.card), title: data && data.card && data.card.type==='pf' ? (data.card.clean?'Зачистка':'Полуфабрикат') : 'Техкарта'});
   html += '<main>';
   if(!data){ html += '<div class="loading">Открываю «'+esc(title)+'»…</div></main>'; root.innerHTML=html; loadCard(id); return; }
   if(data.error){ html += emptyBox('Не открылось', esc(data.error))+'</main>'; root.innerHTML=html; delete state.cards[id]; return; }
@@ -1569,7 +1604,7 @@ function renderCard(id){
   var meta = [];
   if(c.special)meta.push('<span class="m-sec">Special</span>');
   if(c.hideService)meta.push('<span>Скрыто от зала</span>');
-  if(c.type==='pf') meta.push('<span class="m-pf">Полуфабрикат</span>');
+  if(c.type==='pf') meta.push('<span class="m-pf">'+(c.clean?'Зачистка':'Полуфабрикат')+'</span>');
   if(c.section) meta.push('<span class="m-sec">'+esc(c.section)+'</span>');
   if(c.type==='dish' && c.halls) c.halls.split(',').forEach(function(h){ meta.push('<span class="meta-hall" title="'+esc(h)+'">'+hallLabel(h,h)+'</span>'); });
   if(c.deleted) meta.push('<span class="m-del">В корзине</span>');
@@ -1607,6 +1642,7 @@ function renderCard(id){
   html += '<div class="sec-title"><span>Состав</span><span>'+rows.length+' поз.</span></div>';
   if(!rows.length) html += emptyBox('Состав не заполнен', canEdit()?'Нажми «Редактировать» внизу':'Шеф ещё не внёс рецептуру');
   else html += '<div id="compBox">'+compTable(rows, factor)+'</div>';
+  if(c.clean) html += actsHtml(c, rows, data.acts||[]);
   html += '</div><div class="col-b">';
   // технология
   if(c.tech) html += '<div class="sec-title"><span>Технология</span></div><div class="tech">'+esc(c.tech)+'</div>';
@@ -1747,7 +1783,7 @@ function editFromCard(data, copy){
     key: copy ? 'new' : 'e:'+c.id,
     id: copy ? null : c.id, type:c.type, name: copy ? c.name+' (копия)' : c.name, section:c.section, menuSection:c.menuSection,
     special:c.special,hideService:copy||c.hideService,guestIngredients:c.guestIngredients,pitch:c.pitch,
-    allergens:c.allergens||'', serveTime:c.serveTime||'',
+    allergens:c.allergens||'', serveTime:c.serveTime||'', prep: c.prep || (c.clean?'clean':''),
     halls: c.halls ? c.halls.split(',') : [], yield: c.yield, yieldUnit: c.yieldUnit||'г', tech: c.tech,
     rows: data.rows.map(function(r){ return {k:++rowSeq, refCardId:r.refCardId, name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })
   };
@@ -1758,7 +1794,7 @@ function ensureEdit(id){
   state.editDirty = false;
   if(!id){
     var tab = state.tab;
-    state.edit = {key:'new', id:null,special:tab==='special', type: tab==='pf'?'pf':'dish', name:'', section: state.station==='cold'?'Холодный цех':'Горячий цех', menuSection:'', halls:['Olly','London Prime'], yield:'', yieldUnit:'г', tech:'', rows:[]};
+    state.edit = {key:'new', id:null,special:tab==='special', type: tab==='pf'?'pf':'dish', prep: tab==='pf'&&state.pfKind==='clean'?'clean':'', name:'', section: state.station==='cold'?'Холодный цех':'Горячий цех', menuSection:'', halls:['Olly','London Prime'], yield:'', yieldUnit:'г', tech:'', rows:[]};
     return;
   }
   if(state.cards[id] && state.cards[id].card){ state.edit = editFromCard(state.cards[id], false); return; }
@@ -1779,6 +1815,9 @@ function renderEdit(id){
   html += '<div class="field"><label>Цех</label><div class="seg">'+
     Core.SECTIONS.map(function(s){ return '<button class="'+(e.section===s?'sel':'')+'" data-sec="'+esc(s)+'">'+esc(s)+'</button>'; }).join('')+
     (e.type==='pf'?'<button class="'+(!e.section?'sel':'')+'" data-sec="">Общий</button>':'')+'</div></div>';
+  if(e.type==='pf') html += '<div class="field"><label>Вид</label><div class="seg">'+
+    '<button class="'+(e.prep!=='clean'?'sel':'')+'" data-prep="pf">Обычный ПФ</button><button class="'+(e.prep==='clean'?'sel':'')+'" data-prep="clean">Зачистка</button></div>'+
+    '<div class="field-hint">Зачистка — сырьё → чистый продукт (авокадо, вырезка, лук). У неё есть акты разбора.</div></div>';
   if(e.type==='dish'){
     html+='<div class="field"><label>Меню</label><div class="seg"><button id="regular" class="'+(!e.special?'sel':'')+'">Основное</button><button id="special" class="'+(e.special?'sel':'')+'">Special</button></div></div>';
     var secs = state.menuOrder.slice();
@@ -1873,7 +1912,7 @@ function saveEdit(){
   if(!e.name.trim()){ toast('Впиши название'); $('f_name').focus(); return; }
   if(e.type==='dish' && !e.halls.length){ toast('Отметь хотя бы один зал'); return; }
   var btn=$('saveBtn'); btn.disabled=true; btn.textContent='Сохраняю…';
-  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech,allergens:e.allergens||'',serveTime:e.serveTime||'',special:!!e.special,hideService:!!e.hideService,guestIngredients:e.guestIngredients||"",pitch:e.pitch||""},
+  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech,allergens:e.allergens||'',serveTime:e.serveTime||'',prep:e.type==='pf'?(e.prep==='clean'?'clean':'pf'):'',special:!!e.special,hideService:!!e.hideService,guestIngredients:e.guestIngredients||"",pitch:e.pitch||""},
     rows: e.rows.map(function(r){ return {refCardId:r.refCardId||'', name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })};
   api('saveCard', payload).then(function(r){
     toast('Сохранено');
@@ -1901,6 +1940,61 @@ function confirmSheet(title, text, okLabel, danger, onOk){
     ov.querySelector('[data-x]').onclick = closeSheet;
     ov.querySelector('[data-ok]').onclick = function(){ closeSheet(); onOk(); };
   });
+}
+/* ---------- ЗАЧИСТКИ И АКТЫ РАЗБОРА ---------- */
+function pct(a,b){ return b>0 ? Math.round(a/b*1000)/10 : 0; }
+function actsHtml(c, rows, acts){
+  var h='';
+  var r = rows.length===1 ? rows[0] : null;
+  if(r && r.gross!=='' && r.net!=='' && Number(r.gross)>0){
+    var y=pct(r.net,r.gross);
+    h += '<div class="clean-box"><div class="cb-row"><span>Выход по техкарте</span><b>'+String(y).replace('.',',')+'%</b></div>'+
+      '<div class="cb-row"><span>Отход</span><b>'+String(Math.round((100-y)*10)/10).replace('.',',')+'%</b></div>'+
+      '<div class="cb-row"><span>Коэффициент брутто/нетто</span><b>'+String(Math.round(r.gross/r.net*1000)/1000).replace('.',',')+'</b></div></div>';
+  }
+  h += '<div class="sec-title"><span>Акты разбора</span><span>'+acts.length+'</span></div>';
+  if(acts.length){
+    var last=acts.slice(0,5), avg=pct(last.reduce(function(s,a){return s+a.net;},0), last.reduce(function(s,a){return s+a.gross;},0));
+    if(acts.length>1) h += '<div class="acts-avg">Средний выход по '+last.length+' последним: <b>'+String(avg).replace('.',',')+'%</b></div>';
+    h += '<div class="acts">'+acts.map(function(a){
+      var y=pct(a.net,a.gross);
+      return '<div class="act"><div class="act-top"><span>'+esc(fmtTime(a.time))+' · '+esc(a.user)+'</span><b>'+String(y).replace('.',',')+'%</b></div>'+
+        '<div class="act-nums"><span>Брутто <b>'+fmtNum(a.gross)+'</b> '+esc(a.unit)+'</span><span>Нетто <b>'+fmtNum(a.net)+'</b> '+esc(a.unit)+'</span><span>Отход <b>'+fmtNum(a.waste)+'</b> '+esc(a.unit)+' · '+String(Math.round((100-y)*10)/10).replace('.',',')+'%</span></div>'+
+        (a.product||a.note?'<div class="act-note">'+esc([a.product,a.note].filter(Boolean).join(' · '))+'</div>':'')+
+        (canEdit()?'<div class="act-btns">'+(r?'<button class="btn ghost small" data-act="applyAct" data-id="'+esc(a.id)+'">Выход '+String(y).replace('.',',')+'% → в техкарту</button>':'')+
+          '<button class="btn ghost small act-del" data-act="deleteAct" data-id="'+esc(a.id)+'">Удалить</button></div>':'')+'</div>';
+    }).join('')+'</div>';
+  } else h += '<div class="acts-empty">Актов пока нет. Пришёл продукт — взвесь до и после зачистки и запиши.</div>';
+  if(me().role!=='waiter') h += '<button class="btn primary act-new" data-act="newAct" data-id="'+esc(c.id)+'">+ Акт разбора</button>';
+  return h;
+}
+function actSheet(cardId){
+  var data=state.cards[cardId]; if(!data||!data.card) return;
+  var r=data.rows.length===1?data.rows[0]:null;
+  var unit=(r&&['г','кг','мл','л','шт'].indexOf(r.unit)>=0)?r.unit:'г';
+  sheet('<h2>Акт разбора</h2><div class="sub2">'+esc(data.card.name)+'</div>'+
+    '<div class="field"><label>Пришло, брутто</label><div class="two"><input class="inp" id="a_gross" inputmode="decimal" placeholder="0"><select class="narrow" id="a_unit">'+['г','кг','шт'].map(function(u){return '<option'+(u===unit?' selected':'')+'>'+u+'</option>';}).join('')+'</select></div></div>'+
+    '<div class="field"><label>Чистый вес после зачистки, нетто</label><input class="inp" id="a_net" inputmode="decimal" placeholder="0"></div>'+
+    '<div class="act-calc" id="a_calc">Отход и выход посчитаются сами</div>'+
+    '<div class="field"><label>Примечание (поставщик, партия)</label><input class="inp" id="a_note" placeholder="Необязательно"></div>'+
+    '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" data-ok>Сохранить акт</button></div>', function(ov){
+      var g=ov.querySelector('#a_gross'), n=ov.querySelector('#a_net'), u=ov.querySelector('#a_unit'), calc=ov.querySelector('#a_calc');
+      var val=function(el){ var v=parseFloat(String(el.value).replace(',','.').replace(/\s/g,'')); return isFinite(v)?v:0; };
+      var upd=function(){ var G=val(g),N=val(n);
+        if(G>0&&N>0&&N<=G){ var y=pct(N,G); calc.innerHTML='Отход <b>'+fmtNum(Math.round((G-N)*1000)/1000)+' '+esc(u.value)+'</b> · выход <b>'+String(y).replace('.',',')+'%</b> · отход <b>'+String(Math.round((100-y)*10)/10).replace('.',',')+'%</b>'; calc.classList.remove('bad'); }
+        else if(G>0&&N>G){ calc.textContent='Чистый вес больше брутто — проверь цифры'; calc.classList.add('bad'); }
+        else { calc.textContent='Отход и выход посчитаются сами'; calc.classList.remove('bad'); } };
+      g.oninput=n.oninput=u.onchange=upd;
+      setTimeout(function(){ g.focus(); },50);
+      ov.querySelector('[data-x]').onclick=closeSheet;
+      var ok=ov.querySelector('[data-ok]');
+      ok.onclick=function(){
+        ok.disabled=true;
+        api('saveAct',{cardId:cardId, gross:g.value, net:n.value, unit:u.value, note:ov.querySelector('#a_note').value, product:r?r.name:''})
+          .then(function(){ closeSheet(); toast('Акт сохранён'); delete state.cards[cardId]; render(); })
+          .catch(function(e){ ok.disabled=false; toast(e.message); });
+      };
+    });
 }
 function pfPicker(){
   var e = state.edit;
@@ -2070,7 +2164,7 @@ function render(){
 
 /* ---------- НАЖАТИЯ ---------- */
 document.addEventListener('click', function(ev){
-  var t = ev.target.closest('[data-category],[data-open],[data-act],[data-nav],[data-m],[data-hall],[data-station],[data-type],[data-sec],[data-hall-t],[data-mv],[data-rm]');
+  var t = ev.target.closest('[data-category],[data-open],[data-act],[data-nav],[data-m],[data-hall],[data-station],[data-pfkind],[data-type],[data-sec],[data-prep],[data-hall-t],[data-mv],[data-rm]');
   if(!t || !$('root').contains(t)) return;
   var e = state.edit;
   if(t.hasAttribute('data-category')){
@@ -2094,8 +2188,10 @@ document.addEventListener('click', function(ev){
     return;
   }
   if(t.hasAttribute('data-hall')){ state.hall=t.getAttribute('data-hall'); renderListBody(); return; }
+  if(t.hasAttribute('data-pfkind')){ state.pfKind=t.getAttribute('data-pfkind'); localStorage.setItem('olly.pfKind',state.pfKind); renderListBody(); return; }
   if(t.hasAttribute('data-station')){ state.station=t.getAttribute('data-station'); localStorage.setItem('olly.station',state.station); renderListBody(); return; }
   if(t.hasAttribute('data-type')){ e.type=t.getAttribute('data-type'); if(e.type==='dish' && !e.section) e.section='Горячий цех'; state.editDirty=true; rerenderEditKeepScroll(); return; }
+  if(t.hasAttribute('data-prep')){ e.prep=t.getAttribute('data-prep'); state.editDirty=true; rerenderEditKeepScroll(); return; }
   if(t.hasAttribute('data-sec')){ e.section=t.getAttribute('data-sec'); state.editDirty=true; rerenderEditKeepScroll(); return; }
   if(t.hasAttribute('data-hall-t')){ var h=t.getAttribute('data-hall-t'), i=e.halls.indexOf(h); if(i>=0) e.halls.splice(i,1); else e.halls.push(h); state.editDirty=true; rerenderEditKeepScroll(); return; }
   if(t.hasAttribute('data-mv') || t.hasAttribute('data-rm')){
@@ -2113,6 +2209,19 @@ document.addEventListener('click', function(ev){
   else if(act==='logout') logout();
   else if(act==='clearq'){ state.q=''; renderList(); }
   else if(act==='new'){ state.edit=null; go('#/new'); }
+  else if(act==='newAct'){ actSheet(id); }
+  else if(act==='applyAct'){
+    var cid=route().id;
+    confirmSheet('Обновить техкарту?', 'Брутто в составе пересчитается по выходу из этого акта, нетто останется прежним. Изменение попадёт в журнал, повара увидят «Обновлено».', 'Обновить', false, function(){
+      api('applyAct',{id:id}).then(function(){ toast('Техкарта обновлена'); delete state.cards[cid]; state.index=null; render(); }).catch(function(e){ toast(e.message); });
+    });
+  }
+  else if(act==='deleteAct'){
+    var cid2=route().id;
+    confirmSheet('Удалить акт?', 'Акт пропадёт из истории. Запись об удалении останется в журнале.', 'Удалить', true, function(){
+      api('deleteAct',{id:id}).then(function(){ toast('Акт удалён'); delete state.cards[cid2]; render(); }).catch(function(e){ toast(e.message); });
+    });
+  }
   else if(act==='edit'){
     state.edit=null;
     history.pushState({fromCard:id},'', '#/e/'+encodeURIComponent(id));

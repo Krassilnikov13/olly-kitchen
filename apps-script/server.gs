@@ -67,6 +67,9 @@ function handleApi_(action, payload, token) {
       else if (action === 'getViews') result = Core.getViews(db, user);
       else if (action === 'listStaff') result = Core.listStaff(db, user);
       else if (action === 'importCards') result = payload.dryRun ? Core.importCards(db, user, payload) : withLock_(function () { return Core.importCards(db, user, payload); });
+      else if (action === 'saveAct') result = withLock_(function () { return Core.saveAct(db, user, payload); });
+      else if (action === 'deleteAct') result = withLock_(function () { return Core.deleteAct(db, user, payload); });
+      else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
     }
