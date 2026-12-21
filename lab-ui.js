@@ -99,7 +99,7 @@ function renderLab(id){
           const result=await api(publish?'labPublish':'labSave',{id:key,version:last,data,images});
           if(!live())return;
           dirty=false;busy=false;
-          if(publish){state.index=null;state.cards={};state.log=null;state.tab=data.type==='pf'?'pf':data.special?'special':data.section===Core.SECTIONS[1]?'cold':'hot';state.q='';state.hall='all';go('#/c/'+result.id);return;}
+          if(publish){state.index=null;state.cards={};state.log=null;state.tab=data.type==='pf'?'pf':data.special?'special':'menu';state.q='';state.hall='all';go('#/c/'+result.id);return;}
           toast('Сохранена версия № '+result.version);
           if(fresh)location.replace('#/lab/'+result.id);else {renderLab(key);window.scrollTo(0,0);}
         }catch(e){if(live()){lock(false);if(dirty&&actions[1])actions[1].disabled=true;toast(e.message);}}
