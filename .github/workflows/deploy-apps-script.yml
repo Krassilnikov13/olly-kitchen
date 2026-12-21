@@ -59,16 +59,17 @@ jobs:
           printf '{"scriptId":"%s","rootDir":".","scriptExtensions":[".gs"]}\n' "$SCRIPT_ID" > .clasp.json
           clasp pull
           echo "Файлы в проекте Apps Script:"; ls -1
-          # Защита: в проекте должен быть только Code.gs (+ манифест). Иначе другой файл
-          # с теми же функциями сломает сервер — лучше остановиться и разобраться.
-          extra=$(ls -1 | grep -v -x -e Code.gs -e appsscript.json || true)
-          if [ -n "$extra" ]; then echo "::error::В проекте есть другие файлы: $extra"; exit 1; fi
+          # Защита: в проекте должен быть ровно один файл кода (у нас он называется «Код.gs») + манифест.
+          # Если файлов кода больше, второй с теми же функциями сломает сервер — лучше остановиться.
+          n=$(ls -1 | grep -v -x appsscript.json | wc -l)
+          if [ "$n" != "1" ]; then echo "::error::Ожидался один файл кода, а в проекте: $(ls -1 | tr '\n' ' ')"; exit 1; fi
+          ls -1 | grep -v -x appsscript.json > ../code_file_name
           # Манифест должен содержать настройки веб-приложения, иначе деплой может их потерять.
           node -e 'const m=require("./appsscript.json"); if(!m.webapp){console.error("no webapp section");process.exit(1)} console.log("webapp:",JSON.stringify(m.webapp), "timeZone:", m.timeZone)'
 
       - name: Push Code.gs
         run: |
-          cp apps-script/Code.gs deploy/Code.gs
+          cp apps-script/Code.gs "deploy/$(cat code_file_name)"
           cd deploy
           clasp push
 
