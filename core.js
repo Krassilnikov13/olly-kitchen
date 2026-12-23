@@ -660,6 +660,25 @@ var Core = (function () {
     var touched = {};
     plan.forEach(function (x) { if (x.id) touched[x.id] = true; });
     var all = rows.filter(function (r) { return !touched[r.cardId]; }).concat(newRows);
+    // relink: строки-текст («Кинза пф») во всех картах становятся ссылкой на ПФ из файла или уже существующий,
+    // остальные карты не перезаписываются. data.relink = [{names:[...], to:key | toName, note?}]
+    st.relinked = 0;
+    var relinkCards = {};
+    (data.relink || []).forEach(function (rl) {
+      var to = str(rl.to) ? keyToId[str(rl.to)] : '';
+      if (!to && str(rl.toName)) { var tc = byName['pf|' + low(rl.toName)]; if (tc) to = tc.id; }
+      if (!to) return;
+      var toName = '';
+      plan.forEach(function (x) { if (x.id === to) toName = x.name; });
+      if (!toName && byId[to]) toName = str(byId[to].name);
+      var nm = {}; (rl.names || []).forEach(function (n) { nm[low(n)] = true; });
+      all.forEach(function (r) {
+        if (str(r.refCardId) || !nm[low(r.name)] || r.cardId === to) return;
+        r.refCardId = to; r.name = toName;
+        if (str(rl.note) && str(r.note).toLowerCase().indexOf(low(rl.note)) < 0) r.note = str(r.note) ? str(r.note) + '; ' + str(rl.note) : str(rl.note);
+        st.relinked++; relinkCards[r.cardId] = true;
+      });
+    });
     var edges = {};
     all.forEach(function (r) { if (r.refCardId) (edges[r.cardId] = edges[r.cardId] || []).push(r.refCardId); });
     var state = {}, names = {};
@@ -702,7 +721,7 @@ var Core = (function () {
       c.pitch = x.type === 'dish' && ex ? str(ex.pitch) : '';
       c.allergens = x.type === 'dish' && ex ? str(ex.allergens) : '';
       c.serveTime = x.type === 'dish' && ex ? str(ex.serveTime) : '';
-      c.prep = x.type === 'pf' && ex ? str(ex.prep) : '';
+      c.prep = x.type !== 'pf' ? '' : (ic.prep === 'clean' || ic.prep === 'pf') ? ic.prep : (ex ? str(ex.prep) : '');
       // версия для «Ознакомился»: меняется, только если у карты уже был состав и он поменялся
       var changed = ex && (oldRowsOf[ex.id] || []).length > 0 && signature(ex, oldRowsOf[ex.id] || []) !== signature(c, newRowsOf[x.id] || []);
       c.revision = changed ? newId('rev') : (ex ? str(ex.revision) : '');
@@ -712,7 +731,7 @@ var Core = (function () {
     db.set('cards', cards);
     db.set('rows', all);
     db.add('log', { time: now, user: user.name, cardId: '', cardName: str(data.source) || 'файл',
-      action: 'Импорт техкарт', details: 'новых ' + st.created + ', обновлено ' + st.updated + ', в корзину ' + st.trashed + ', строк состава ' + st.rows + ', связок с ПФ ' + st.links });
+      action: 'Импорт техкарт', details: 'новых ' + st.created + ', обновлено ' + st.updated + ', в корзину ' + st.trashed + ', строк состава ' + st.rows + ', связок с ПФ ' + st.links + (st.relinked ? ', привязано строк ' + st.relinked + ' в ' + Object.keys(relinkCards).length + ' картах' : '') });
     return { ok: true, stats: st };
   }
 

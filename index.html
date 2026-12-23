@@ -876,7 +876,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='23.12 · зачистка: нетто = выход (2)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · импорт: привязка строк';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -1583,7 +1583,7 @@ function renderImport(){
   html += '<div class="page-note">Файл импорта готовит Claude из выгрузки iiko. Составы, граммовки и выход заменяются данными из файла. Фото и технология у карт остаются.</div>';
   if(imp.done){
     var s = imp.done;
-    html += '<div class="imp-box ok"><b>Загружено</b><span>Новых карт: '+s.created+'</span><span>Обновлено: '+s.updated+'</span><span>Строк состава: '+s.rows+' · связок с ПФ: '+s.links+'</span>'+(s.trashed?'<span>В корзину: '+s.trashed+'</span>':'')+'</div>';
+    html += '<div class="imp-box ok"><b>Загружено</b><span>Новых карт: '+s.created+'</span><span>Обновлено: '+s.updated+'</span><span>Строк состава: '+s.rows+' · связок с ПФ: '+s.links+'</span>'+(s.relinked?'<span>Привязано строк к ПФ: '+s.relinked+'</span>':'')+(s.trashed?'<span>В корзину: '+s.trashed+'</span>':'')+'</div>';
     html += '<button class="btn primary" data-act="impAgain" style="width:100%;margin-top:14px">Загрузить другой файл</button>';
   }else{
     html += '<label class="btn ghost imp-pick" style="width:100%">'+ic('log')+(imp.file?esc(imp.file):'Выбрать файл .json')+'<input type="file" id="impFile" accept=".json,application/json" hidden></label>';
@@ -1591,7 +1591,7 @@ function renderImport(){
     if(imp.busy) html += '<div class="loading">'+(imp.preview?'Загружаю в таблицу…':'Проверяю файл…')+'</div>';
     if(imp.preview && !imp.busy){
       var p = imp.preview.stats;
-      html += '<div class="imp-box"><b>Что произойдёт</b><span>Новых карт: '+p.created+'</span><span>Обновится: '+p.updated+'</span><span>Строк состава: '+p.rows+' · связок с ПФ: '+p.links+'</span>'+(p.trashed?'<span>В корзину: '+p.trashed+'</span>':'')+'</div>';
+      html += '<div class="imp-box"><b>Что произойдёт</b><span>Новых карт: '+p.created+'</span><span>Обновится: '+p.updated+'</span><span>Строк состава: '+p.rows+' · связок с ПФ: '+p.links+'</span>'+(p.relinked?'<span>Строк привяжется к ПФ: '+p.relinked+'</span>':'')+(p.trashed?'<span>В корзину: '+p.trashed+'</span>':'')+'</div>';
       if(p.overwritten) html += '<div class="imp-box warn"><b>У '+p.overwritten+' '+plural(p.overwritten,'карты','карт','карт')+' уже есть состав — он заменится</b><span>'+esc(imp.preview.overwritten.join(', '))+(p.overwritten>imp.preview.overwritten.length?' и другие':'')+'</span></div>';
       html += '<button class="btn primary" data-act="impGo" style="width:100%;margin-top:14px">Загрузить</button>';
     }
