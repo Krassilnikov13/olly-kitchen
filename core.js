@@ -16,9 +16,10 @@ var Core = (function () {
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
     acks: ['time','user','cardId','cardName','revision','changedAt'],
     acts: ['id','time','user','cardId','cardName','product','unit','gross','net','waste','note','photoId'],
-    views: ['time', 'user', 'cardId', 'cardName']
+    views: ['time', 'user', 'cardId', 'cardName'],
+    iiko: ['time', 'user', 'cardId', 'cardName', 'coef', 'yieldPct']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -283,33 +284,88 @@ var Core = (function () {
     db.add('acts', act);
     db.add('log', { time: act.time, user: user.name, cardId: c.id, cardName: str(c.name), action: 'Акт разбора',
       details: 'Брутто ' + gross + ' ' + unit + ' → нетто ' + net + ' ' + unit + ', выход ' + round1(net / gross * 100) + '%' + (act.note ? '; ' + act.note : '') + (act.photoId ? '; фото: ' + act.photoId.split(',').length : '') });
-    return { ok: true, id: act.id };
+    // последний акт = факт: выход сразу переносится в техкарту зачистки
+    var ap = actToCard_(db, user, act);
+    return { ok: true, id: act.id, applied: ap.ok ? round1(net / gross * 100) : '' };
+  }
+  function lastAct_(db, cardId) {
+    return db.get('acts').filter(function (x) { return x.cardId === cardId; })
+      .sort(function (a, b) { return str(b.time) < str(a.time) ? -1 : str(b.time) > str(a.time) ? 1 : 0; })[0] || null;
+  }
+  // Выход акта → техкарта зачистки из одного продукта: нетто строки сохраняем, брутто по выходу акта.
+  // Акт может записать и повар, поэтому правка техкарты идёт от его имени, но с правами на запись.
+  function actToCard_(db, user, a) {
+    var editor = canEdit(user) ? user : { name: user.name, role: 'sous' };
+    var res = card(db, editor, a.cardId);
+    if (res.error) return res;
+    if (!res.card.clean || res.rows.length !== 1 || res.rows[0].refCardId) return fail('bad', 'Пересчёт работает для зачистки из одного продукта');
+    var ratio = num(a.net) / num(a.gross);
+    if (!(ratio > 0)) return fail('bad', 'В акте нет веса');
+    var r = res.rows[0], c = res.card;
+    var net = r.net !== '' ? r.net : (c.yield !== '' ? c.yield : num(a.net));
+    var gross = Math.round(net / ratio * 10) / 10;
+    if (r.gross !== '' && Math.abs(num(r.gross) - gross) < 0.05) return { ok: true, same: true };
+    return save(db, editor, { card: { id: c.id, type: 'pf', name: c.name, section: c.section, yield: c.yield, yieldUnit: c.yieldUnit, tech: c.tech, prep: 'clean' },
+      rows: [{ name: r.name, unit: r.unit, gross: gross, net: net, note: r.note }] });
   }
   function deleteAct(db, user, p) {
     if (!canEdit(user)) return fail('forbidden', 'Удалить акт может только шеф или су-шеф');
     var all = db.get('acts'), a = all.filter(function (x) { return x.id === str(p.id); })[0];
     if (!a) return fail('not_found', 'Акт не найден');
+    var wasLast = (lastAct_(db, a.cardId) || {}).id === a.id;
     db.set('acts', all.filter(function (x) { return x.id !== a.id; }));
     var oldPhotoId = str(a.photoId);
     db.add('log', { time: nowIso(), user: user.name, cardId: a.cardId, cardName: a.cardName, action: 'Акт удалён',
       details: 'Акт от ' + str(a.time).slice(0, 10) + ' (' + a.user + '): брутто ' + a.gross + ' → нетто ' + a.net + ' ' + a.unit });
-    return { ok: true, oldPhotoId: oldPhotoId };
+    // удалили последний акт — фактом становится предыдущий
+    var prev = wasLast ? lastAct_(db, a.cardId) : null, back = '';
+    if (prev && actToCard_(db, user, prev).ok) back = round1(num(prev.net) / num(prev.gross) * 100);
+    return { ok: true, oldPhotoId: oldPhotoId, restored: back };
   }
   // Перенести выход из акта в техкарту зачистки: нетто строки сохраняем, брутто пересчитываем по выходу акта.
   function applyAct(db, user, p) {
     if (!canEdit(user)) return fail('forbidden', 'Менять техкарту может только шеф или су-шеф');
     var a = db.get('acts').filter(function (x) { return x.id === str(p.id); })[0];
     if (!a) return fail('not_found', 'Акт не найден');
-    var res = card(db, user, a.cardId);
-    if (res.error) return res;
-    if (res.rows.length !== 1 || res.rows[0].refCardId) return fail('bad', 'Пересчёт работает для зачистки из одного продукта');
-    var ratio = num(a.net) / num(a.gross);
-    if (!(ratio > 0)) return fail('bad', 'В акте нет веса');
-    var r = res.rows[0];
-    var net = r.net !== '' ? r.net : (res.card.yield !== '' ? res.card.yield : num(a.net));
-    var c = res.card;
-    return save(db, user, { card: { id: c.id, type: 'pf', name: c.name, section: c.section, yield: c.yield, yieldUnit: c.yieldUnit, tech: c.tech, prep: 'clean' },
-      rows: [{ name: r.name, unit: r.unit, gross: Math.round(net / ratio * 10) / 10, net: net, note: r.note }] });
+    return actToCard_(db, user, a);
+  }
+
+  // ---------- для бухгалтера: какие зачистки поменяли выход и ещё не внесены в iiko ----------
+  function cleanCoefs_(db) {
+    var cards = db.get('cards'), rows = db.get('rows'), acts = db.get('acts'), sent = db.get('iiko');
+    var rowsBy = {}, lastSent = {}, lastA = {};
+    rows.forEach(function (r) { (rowsBy[r.cardId] = rowsBy[r.cardId] || []).push(r); });
+    sent.forEach(function (s) { if (!lastSent[s.cardId] || str(s.time) > str(lastSent[s.cardId].time)) lastSent[s.cardId] = s; });
+    acts.forEach(function (a) { if (!lastA[a.cardId] || str(a.time) > str(lastA[a.cardId].time)) lastA[a.cardId] = a; });
+    var out = [];
+    cards.forEach(function (c) {
+      var rs = rowsBy[c.id] || [];
+      if (c.deleted || !isClean(c, rs) || rs.length !== 1 || str(rs[0].refCardId)) return;
+      var g = num(rs[0].gross), n = num(rs[0].net);
+      if (!(g > 0) || !(n > 0)) return;
+      var coef = Math.round(g / n * 1000) / 1000, s = lastSent[c.id], a = lastA[c.id];
+      out.push({ id: c.id, name: str(c.name), iikoCode: str(c.iikoCode), product: str(rs[0].name), coef: coef, yieldPct: round1(n / g * 100),
+        sentCoef: s ? num(s.coef) : '', sentYield: s ? num(s.yieldPct) : '', sentAt: s ? str(s.time) : '',
+        pending: s ? Math.abs(num(s.coef) - coef) > 0.0005 : !!a,
+        act: a ? { time: str(a.time), user: str(a.user), gross: num(a.gross), net: num(a.net), unit: str(a.unit), photoId: str(a.photoId), note: str(a.note) } : null });
+    });
+    return out;
+  }
+  function iikoReport(db, user) {
+    if (!canEdit(user)) return fail('forbidden', 'Только для шефа и су-шефа');
+    return { items: cleanCoefs_(db).filter(function (x) { return x.pending; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); }) };
+  }
+  function iikoMark(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'Только для шефа и су-шефа');
+    var ids = {}; ((p && p.ids) || []).forEach(function (i) { ids[str(i)] = true; });
+    var now = nowIso(), n = 0;
+    cleanCoefs_(db).forEach(function (x) {
+      if (!ids[x.id]) return;
+      db.add('iiko', { time: now, user: user.name, cardId: x.id, cardName: x.name, coef: x.coef, yieldPct: x.yieldPct });
+      n++;
+    });
+    if (n) db.add('log', { time: now, user: user.name, cardId: '', cardName: 'iiko', action: 'Внесено в iiko', details: n + ' ' + (n === 1 ? 'зачистка' : 'зачисток') });
+    return { ok: true, marked: n };
   }
 
   // Явный список полей для зала. Состав кухни и ПФ не читаются.
@@ -708,7 +764,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

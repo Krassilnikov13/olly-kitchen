@@ -572,6 +572,16 @@
   .act-nums{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:15px; color:var(--ink-soft);}
   .act-nums b{color:var(--ink); font-weight:650;}
   .act-note{font-size:13.5px; color:var(--ink-dim); margin-top:8px;}
+  .act-top em{font-style:normal;color:var(--accent)}
+  .iiko-sub{color:var(--ink-soft);font-size:15px;line-height:1.4;margin:6px 0 14px}
+  .iiko-list{display:flex;flex-direction:column;gap:10px}
+  .iiko-item{background:var(--card);border-radius:16px;padding:14px 16px}
+  .iiko-name{all:unset;cursor:pointer;font-size:17px;font-weight:650;display:block}
+  .iiko-code{font-size:13px;color:var(--ink-soft);font-weight:500}
+  .iiko-nums{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:15px}.iiko-nums b{font-variant-numeric:tabular-nums}
+  .iiko-was{color:var(--ink-soft)}
+  .iiko-act{color:var(--ink-soft);font-size:14px;margin-top:6px}
+  .iiko-ph{display:flex;gap:6px;margin-top:8px}.iiko-ph img{width:64px;height:64px;object-fit:cover;border-radius:8px}
   .act-photos{display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:6px; margin-top:10px; max-width:420px}
   .act-photo{position:relative; border-radius:12px; overflow:hidden; background:var(--card2)}
   .act-shots{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}.act-shots:empty{display:none}
@@ -805,6 +815,8 @@ var Demo = (function(){
         if(dr.oldPhotoId) dr.oldPhotoId.split(',').forEach(function(id){ localStorage.removeItem('ttk_demo_photo_'+id); });
         return dr;
       case 'applyAct': return Core.applyAct(db, user, p);
+      case 'iikoReport': return Core.iikoReport(db, user);
+      case 'iikoMark': return Core.iikoMark(db, user, p);
     }
     return {error:'unknown', message:'Неизвестное действие'};
   }
@@ -864,7 +876,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='23.12 · несколько фото в акте';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · выход по последнему акту';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -897,7 +909,7 @@ var state = {
   scaleOpen:{},      // открыт ли блок «Пересчитать» у ПФ
   listScroll:{}, railScroll:{},  // где был список, чтобы вернуться туда же
   edit:null, editDirty:false,
-  log:null, views:null
+  log:null, views:null, iiko:null
 };
 
 function route(){
@@ -913,6 +925,7 @@ function route(){
   if(parts[0]==='new') return {view:'edit', id:null};
   if(parts[0]==='trash') return {view:'trash'};
   if(parts[0]==='log') return {view:'log'};
+  if(parts[0]==='iiko') return {view:'iiko'};
   if(parts[0]==='views') return {view:'views'};
   if(parts[0]==='staff') return {view:'staff'};
   if(parts[0]==='import') return {view:'import'};
@@ -1313,6 +1326,7 @@ function renderProfile(){
       '<button data-m="lab">'+ic('spark')+'<span class="lbl">Лист отработок</span>'+ic('chev')+'</button>'+
       '<button data-m="new">'+ic('plus')+'<span class="lbl">Новая техкарта</span>'+ic('chev')+'</button>'+
       '<button data-m="log">'+ic('log')+'<span class="lbl">Журнал правок</span>'+ic('chev')+'</button>'+
+      '<button data-m="iiko">'+ic('log')+'<span class="lbl">Выход зачисток → бухгалтеру</span>'+ic('chev')+'</button>'+
       (isAdmin()?'<button data-m="staff">'+ic('team')+'<span class="lbl">Сотрудники</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="import">'+ic('reset')+'<span class="lbl">Импорт техкарт</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="views">'+ic('eye')+'<span class="lbl">Кто что смотрел</span>'+ic('chev')+'</button>':'')+
@@ -2008,13 +2022,13 @@ function actsHtml(c, rows, acts){
   if(acts.length){
     var last=acts.slice(0,5), avg=pct(last.reduce(function(s,a){return s+a.net;},0), last.reduce(function(s,a){return s+a.gross;},0));
     if(acts.length>1) h += '<div class="acts-avg">Средний выход по '+last.length+' последним: <b>'+String(avg).replace('.',',')+'%</b></div>';
-    h += '<div class="acts">'+acts.map(function(a){
+    h += '<div class="acts">'+acts.map(function(a,ai){
       var y=pct(a.net,a.gross);
-      return '<div class="act"><div class="act-top"><span>'+esc(fmtTime(a.time))+' · '+esc(a.user)+'</span><b>'+String(y).replace('.',',')+'%</b></div>'+
+      return '<div class="act'+(ai===0?' act-last':'')+'"><div class="act-top"><span>'+esc(fmtTime(a.time))+' · '+esc(a.user)+(ai===0&&r?' · <em>в техкарте</em>':'')+'</span><b>'+String(y).replace('.',',')+'%</b></div>'+
         '<div class="act-nums"><span>Брутто <b>'+fmtNum(a.gross)+'</b> '+esc(a.unit)+'</span><span>Нетто <b>'+fmtNum(a.net)+'</b> '+esc(a.unit)+'</span><span>Отход <b>'+fmtNum(a.waste)+'</b> '+esc(a.unit)+' · '+String(Math.round((100-y)*10)/10).replace('.',',')+'%</span></div>'+
         (a.product||a.note?'<div class="act-note">'+esc([a.product,a.note].filter(Boolean).join(' · '))+'</div>':'')+
         (a.photoId?'<div class="act-photos">'+a.photoId.split(',').filter(Boolean).map(function(pid,i){ return '<div class="act-photo"><img loading="lazy" src="'+esc(photoUrl(pid,800))+'" data-pid="'+esc(pid)+'" alt="Фото '+(i+1)+' к акту" onerror="railImgFail(this)"><button class="zoom-open" data-act="zoom" aria-label="Рассмотреть фото '+(i+1)+'"></button></div>'; }).join('')+'</div>':'')+
-        (canEdit()?'<div class="act-btns">'+(r?'<button class="btn ghost small" data-act="applyAct" data-id="'+esc(a.id)+'">Выход '+String(y).replace('.',',')+'% → в техкарту</button>':'')+
+        (canEdit()?'<div class="act-btns">'+(r&&ai>0?'<button class="btn ghost small" data-act="applyAct" data-id="'+esc(a.id)+'">Выход '+String(y).replace('.',',')+'% → в техкарту</button>':'')+
           '<button class="btn ghost small act-del" data-act="deleteAct" data-id="'+esc(a.id)+'">Удалить</button></div>':'')+'</div>';
     }).join('')+'</div>';
   } else h += '<div class="acts-empty">Актов пока нет. Пришёл продукт — взвесь до и после зачистки и запиши.</div>';
@@ -2025,7 +2039,7 @@ function actSheet(cardId){
   var data=state.cards[cardId]; if(!data||!data.card) return;
   var r=data.rows.length===1?data.rows[0]:null;
   var unit=(r&&['г','кг','мл','л','шт'].indexOf(r.unit)>=0)?r.unit:'г';
-  sheet('<h2>Акт разбора</h2><div class="sub2">'+esc(data.card.name)+'</div>'+
+  sheet('<h2>Акт разбора</h2><div class="sub2">'+esc(data.card.name)+(data.card.clean&&data.rows.length===1&&!data.rows[0].refCardId?' · выход из акта сразу станет выходом в техкарте':'')+'</div>'+
     '<div class="field"><label>Пришло, брутто</label><div class="two"><input class="inp" id="a_gross" inputmode="decimal" placeholder="0"><select class="narrow" id="a_unit">'+['г','кг','шт'].map(function(u){return '<option'+(u===unit?' selected':'')+'>'+u+'</option>';}).join('')+'</select></div></div>'+
     '<div class="field"><label>Чистый вес после зачистки, нетто</label><input class="inp" id="a_net" inputmode="decimal" placeholder="0"></div>'+
     '<div class="act-calc" id="a_calc">Отход и выход посчитаются сами</div>'+
@@ -2064,7 +2078,7 @@ function actSheet(cardId){
         ok.disabled=true;
         if(shots.length) ok.textContent='Загружаю фото…';
         api('saveAct',{cardId:cardId, gross:g.value, net:n.value, unit:u.value, note:ov.querySelector('#a_note').value, product:r?r.name:'', photos:shots})
-          .then(function(){ closeSheet(); toast('Акт сохранён'); delete state.cards[cardId]; render(); })
+          .then(function(res){ closeSheet(); toast(res&&res.applied!==''&&res.applied!=null?'Акт сохранён · в техкарте выход '+String(res.applied).replace('.',',')+'%':'Акт сохранён'); delete state.cards[cardId]; state.index=null; render(); })
           .catch(function(e){ ok.disabled=false; ok.textContent='Сохранить акт'; toast(e.message); });
       };
     });
@@ -2093,6 +2107,7 @@ function profileAction(m){
   if(m==='new'){ state.edit=null; go('#/new'); }
   else if(m==='trash') go('#/trash');
   else if(m==='log'){ state.log=null; go('#/log'); }
+  else if(m==='iiko'){ state.iiko=null; go('#/iiko'); }
   else if(m==='views'){ state.views=null; go('#/views'); }
   else if(m==='staff'){ state.staff=null; go('#/staff'); }
   else if(m==='import'){ imp={data:null, file:'', preview:null, busy:false, done:null, error:''}; go('#/import'); }
@@ -2120,6 +2135,53 @@ function renderLog(){
       '<div class="what">'+esc(l.action)+': '+(l.cardId?'<a data-open="'+esc(l.cardId)+'">'+esc(l.cardName)+'</a>':'<b>'+esc(l.cardName)+'</b>')+'</div>'+(l.details?'<div class="det">'+esc(l.details)+'</div>':'')+'</div>';
   }).join('') : emptyBox('Правок пока не было', 'Здесь будет видно, кто, когда и что поменял');
   $('root').innerHTML = html+'</main>';
+}
+/* ---------- ДЛЯ БУХГАЛТЕРА: выход зачисток, ещё не внесённый в iiko ---------- */
+function coefStr(n){ return String(n).replace('.',','); }
+function actPhotoLink(pid){ return pid.indexOf('demo:')===0 ? '' : 'https://drive.google.com/file/d/'+pid+'/view'; }
+function iikoText(items){
+  var d=new Date(), dd=('0'+d.getDate()).slice(-2)+'.'+('0'+(d.getMonth()+1)).slice(-2)+'.'+d.getFullYear();
+  return 'Olly · выход зачисток для iiko, '+dd+'\n\n'+items.map(function(x,i){
+    var a=x.act, links=a&&a.photoId?a.photoId.split(',').map(actPhotoLink).filter(Boolean):[];
+    return (i+1)+'. '+x.name+(x.iikoCode?' (код '+x.iikoCode+')':'')+'\n'+
+      'Продукт: '+x.product+'\n'+
+      'Выход '+coefStr(x.yieldPct)+'%, отход '+coefStr(Math.round((100-x.yieldPct)*10)/10)+'%, брутто/нетто '+coefStr(x.coef)+
+      (x.sentCoef!==''?' (было '+coefStr(x.sentYield)+'%, '+coefStr(x.sentCoef)+')':'')+'\n'+
+      (a?'Акт '+fmtTime(a.time)+', '+a.user+': брутто '+fmtNum(a.gross)+' '+a.unit+' → нетто '+fmtNum(a.net)+' '+a.unit+'\n':'')+
+      (links.length?'Фото: '+links.join(' ')+'\n':'');
+  }).join('\n');
+}
+function renderIiko(){
+  var html = header({back:true, title:'Выход зачисток → бухгалтеру'})+'<main>';
+  if(!state.iiko){
+    $('root').innerHTML = html+'<div class="loading">Загрузка…</div></main>';
+    api('iikoReport').then(function(r){ state.iiko=r.items||[]; render(); }).catch(function(e){ toast(e.message); });
+    return;
+  }
+  var items=state.iiko;
+  if(!items.length){ $('root').innerHTML = html+emptyBox('Всё внесено в iiko', 'Когда по зачистке запишут новый акт и выход поменяется, она появится здесь')+'</main>'; return; }
+  html += '<div class="iiko-sub">Выход поменялся по актам разбора и ещё не отмечен как внесённый в iiko. Отправь список бухгалтеру, а когда она внесёт — отметь.</div>';
+  html += '<div class="iiko-list">'+items.map(function(x){
+    var a=x.act, pids=a&&a.photoId?a.photoId.split(',').filter(Boolean):[];
+    return '<div class="iiko-item"><button class="iiko-name" data-open="'+esc(x.id)+'">'+esc(x.name)+(x.iikoCode?' <span class="iiko-code">'+esc(x.iikoCode)+'</span>':'')+'</button>'+
+      '<div class="iiko-nums"><span>Выход <b>'+coefStr(x.yieldPct)+'%</b></span><span>брутто/нетто <b>'+coefStr(x.coef)+'</b></span>'+
+      (x.sentCoef!==''?'<span class="iiko-was">было '+coefStr(x.sentYield)+'% · '+coefStr(x.sentCoef)+'</span>':'<span class="iiko-was">в iiko ещё не отмечали</span>')+'</div>'+
+      (a?'<div class="iiko-act">Акт '+esc(fmtTime(a.time))+' · '+esc(a.user)+': '+fmtNum(a.gross)+' '+esc(a.unit)+' → '+fmtNum(a.net)+' '+esc(a.unit)+(pids.length?' · фото '+pids.length:'')+'</div>':'')+
+      (pids.length?'<div class="iiko-ph">'+pids.slice(0,3).map(function(p){ return '<img loading="lazy" src="'+esc(photoUrl(p,200))+'" alt="" onerror="railImgFail(this)">'; }).join('')+'</div>':'')+
+      '</div>';
+  }).join('')+'</div>';
+  html += '<div class="card-actions"><button class="btn primary" id="iikoSend">Отправить бухгалтеру</button><button class="btn ghost" id="iikoDone">Внесено в iiko — отметить ('+items.length+')</button></div></main>';
+  $('root').innerHTML = html;
+  $('iikoSend').onclick=function(){
+    var text=iikoText(items);
+    if(navigator.share) navigator.share({text:text}).catch(function(){});
+    else if(navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ toast('Текст скопирован — вставь в чат бухгалтеру'); });
+  };
+  $('iikoDone').onclick=function(){
+    confirmSheet('Отметить как внесённое?', 'Бухгалтер уже внесла новый выход в iiko? Список очистится, а зачистка вернётся сюда, когда по ней снова поменяется выход.', 'Да, внесено', false, function(){
+      api('iikoMark',{ids:items.map(function(x){return x.id;})}).then(function(r){ toast('Отмечено: '+r.marked); state.iiko=null; render(); }).catch(function(e){ toast(e.message); });
+    });
+  };
 }
 function renderViews(){
   var html = header({back:true, title:'Кто что смотрел'})+'<main>';
@@ -2228,6 +2290,7 @@ function render(){
   }
   else if(r.view==='trash' && canEdit()) renderTrash();
   else if(r.view==='log' && canEdit()) renderLog();
+  else if(r.view==='iiko' && canEdit()) renderIiko();
   else if(r.view==='views' && isAdmin()) renderViews();
   else if(r.view==='staff' && isAdmin()) renderStaff();
   else if(r.view==='import' && isAdmin()) renderImport();
@@ -2292,7 +2355,7 @@ document.addEventListener('click', function(ev){
   else if(act==='deleteAct'){
     var cid2=route().id;
     confirmSheet('Удалить акт?', 'Акт пропадёт из истории. Запись об удалении останется в журнале.', 'Удалить', true, function(){
-      api('deleteAct',{id:id}).then(function(){ toast('Акт удалён'); delete state.cards[cid2]; render(); }).catch(function(e){ toast(e.message); });
+      api('deleteAct',{id:id}).then(function(res){ toast(res&&res.restored!==''&&res.restored!=null?'Акт удалён · в техкарте снова выход '+String(res.restored).replace('.',',')+'% из предыдущего':'Акт удалён'); delete state.cards[cid2]; state.index=null; render(); }).catch(function(e){ toast(e.message); });
     });
   }
   else if(act==='edit'){

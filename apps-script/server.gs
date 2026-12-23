@@ -70,6 +70,8 @@ function handleApi_(action, payload, token) {
       else if (action === 'saveAct') result = saveActWithPhoto_(db, user, payload);
       else if (action === 'deleteAct') { result = withLock_(function () { return Core.deleteAct(db, user, payload); }); if (result && result.oldPhotoId) trash_(String(result.oldPhotoId).split(',')); }
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
+      else if (action === 'iikoReport') result = Core.iikoReport(db, user);
+      else if (action === 'iikoMark') result = withLock_(function () { return Core.iikoMark(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
     }
