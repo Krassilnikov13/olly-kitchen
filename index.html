@@ -577,6 +577,7 @@
   .act-photo .zoom-open{position:absolute; inset:0; width:100%; height:100%; background:none; border:0}
   .act-shot{display:flex; flex-wrap:wrap; align-items:center; gap:10px}
   .act-shot-img{width:96px; height:72px; object-fit:cover; border-radius:10px}
+  .unit-warn{color:var(--accent); font-size:13.5px}
   .act-btns{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
   .act-btns .act-del{color:#ff6b5f;}
   .acts-avg{font-size:14.5px; color:var(--ink-soft); margin:0 4px 10px;}
@@ -857,7 +858,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='23.12 · техкарта: состав сверху';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · фото из галереи';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -2023,12 +2024,13 @@ function actSheet(cardId){
     '<div class="field"><label>Чистый вес после зачистки, нетто</label><input class="inp" id="a_net" inputmode="decimal" placeholder="0"></div>'+
     '<div class="act-calc" id="a_calc">Отход и выход посчитаются сами</div>'+
     '<div class="field"><label>Примечание (поставщик, партия)</label><input class="inp" id="a_note" placeholder="Необязательно"></div>'+
-    '<div class="field"><label>Фото весов</label><div class="act-shot" id="a_shot"><button type="button" class="btn ghost small" id="a_pick">'+ic('camera')+'Сфотографировать</button><input type="file" accept="image/*" capture="environment" id="a_file" hidden></div></div>'+
+    '<div class="field"><label>Фото весов</label><div class="act-shot" id="a_shot"><button type="button" class="btn ghost small" id="a_pick">'+ic('camera')+'Камера</button><button type="button" class="btn ghost small" id="a_gal">Из галереи</button><input type="file" accept="image/*" capture="environment" id="a_file" hidden><input type="file" accept="image/*" id="a_file2" hidden></div></div>'+
     '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" data-ok>Сохранить акт</button></div>', function(ov){
       var g=ov.querySelector('#a_gross'), n=ov.querySelector('#a_net'), u=ov.querySelector('#a_unit'), calc=ov.querySelector('#a_calc');
       var val=function(el){ var v=parseFloat(String(el.value).replace(',','.').replace(/\s/g,'')); return isFinite(v)?v:0; };
       var upd=function(){ var G=val(g),N=val(n);
-        if(G>0&&N>0&&N<=G){ var y=pct(N,G); calc.innerHTML='Отход <b>'+fmtNum(Math.round((G-N)*1000)/1000)+' '+esc(u.value)+'</b> · выход <b>'+String(y).replace('.',',')+'%</b> · отход <b>'+String(Math.round((100-y)*10)/10).replace('.',',')+'%</b>'; calc.classList.remove('bad'); }
+        if(G>0&&N>0&&N<=G){ var y=pct(N,G); calc.innerHTML='Отход <b>'+fmtNum(Math.round((G-N)*1000)/1000)+' '+esc(u.value)+'</b> · выход <b>'+String(y).replace('.',',')+'%</b> · отход <b>'+String(Math.round((100-y)*10)/10).replace('.',',')+'%</b>'+
+            (u.value==='г'&&G<10?'<br><span class="unit-warn">'+fmtNum(G)+' г — это точно граммы? Если взвешивал в кг, поменяй единицу справа.</span>':''); calc.classList.remove('bad'); }
         else if(G>0&&N>G){ calc.textContent='Чистый вес больше брутто — проверь цифры'; calc.classList.add('bad'); }
         else { calc.textContent='Отход и выход посчитаются сами'; calc.classList.remove('bad'); } };
       g.oninput=n.oninput=u.onchange=upd;
@@ -2037,13 +2039,15 @@ function actSheet(cardId){
       var shot=null, fi=ov.querySelector('#a_file'), box=ov.querySelector('#a_shot');
       var drawShot=function(){
         box.querySelectorAll('.act-shot-img,.act-shot-rm').forEach(function(x){ x.remove(); });
-        ov.querySelector('#a_pick').lastChild.textContent = shot ? 'Переснять' : 'Сфотографировать';
+        ov.querySelector('#a_pick').lastChild.textContent = shot ? 'Переснять' : 'Камера';
         if(!shot) return;
         box.insertAdjacentHTML('afterbegin','<img class="act-shot-img" alt="Фото весов" src="'+shot+'"><button type="button" class="btn ghost small act-shot-rm">Убрать</button>');
         box.querySelector('.act-shot-rm').onclick=function(){ shot=null; drawShot(); };
       };
+      var fi2=ov.querySelector('#a_file2');
       ov.querySelector('#a_pick').onclick=function(){ fi.click(); };
-      fi.onchange=function(){ if(!fi.files||!fi.files[0]) return; compressImage(fi.files[0]).then(function(d){ shot=d; drawShot(); }).catch(function(e){ toast(e.message); }); fi.value=''; };
+      ov.querySelector('#a_gal').onclick=function(){ fi2.click(); };
+      [fi,fi2].forEach(function(inp){ inp.onchange=function(){ if(!inp.files||!inp.files[0]) return; compressImage(inp.files[0]).then(function(d){ shot=d; drawShot(); }).catch(function(e){ toast(e.message); }); inp.value=''; }; });
       var ok=ov.querySelector('[data-ok]');
       ok.onclick=function(){
         ok.disabled=true;
