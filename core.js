@@ -578,6 +578,8 @@ var Core = (function () {
       var cid = keyToId[str(r.card)];
       if (!cid) continue;
       var ref = str(r.ref) ? keyToId[str(r.ref)] || '' : '';
+      // ссылка на ПФ, которого нет в файле, но он уже есть в приложении: по коду iiko
+      if (!ref && str(r.refCode)) { var rc = byCode['pf|' + str(r.refCode)]; if (rc && !rc.deleted) ref = rc.id; }
       if (ref === cid) ref = '';
       byCard[cid] = (byCard[cid] || 0) + 1;
       newRows.push({ id: newId('r'), cardId: cid, pos: byCard[cid], refCardId: ref, name: str(r.name),
