@@ -410,6 +410,11 @@
   .role-hint{font-size:13px; color:var(--ink-soft); margin:8px 4px 0;}
   .seg button:disabled{opacity:.35; cursor:default;}
   .dish-info{background:var(--card);border-radius:18px;padding:4px 16px;margin:16px 0 4px}
+  .ybar{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:16px;padding:10px 10px 10px 16px;margin:14px 0 4px;min-height:44px;box-sizing:border-box}
+  .ybar-l{color:var(--ink-soft);font-size:15px}.ybar b{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+  .ybar-btn{margin-left:auto;min-height:36px}
+  .yb-calc{margin-top:8px}.yb-calc[hidden]{display:none}
+  .col-b .photo-actions{margin:16px 0 0}
   .di-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:13px 0;font-size:17px}
   .di-row+.di-row{border-top:1px solid var(--line)}
   .di-row span{color:var(--ink-soft);white-space:nowrap}
@@ -852,7 +857,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='23.12 · фото весов в актах';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · техкарта: состав сверху';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -882,6 +887,7 @@ var state = {
   tab: savedTab(), hall:'all', q:'', pfKind: localStorage.getItem('olly.pfKind')==='clean'?'clean':'pf', station: STATION_KEYS.indexOf(localStorage.getItem('olly.station'))>=0?localStorage.getItem('olly.station'):'all',
   cards:{},          // открытые карты (только в памяти, на телефоне не сохраняются)
   scale:{},          // пересчёт по картам
+  scaleOpen:{},      // открыт ли блок «Пересчитать» у ПФ
   listScroll:{}, railScroll:{},  // где был список, чтобы вернуться туда же
   edit:null, editDirty:false,
   log:null, views:null
@@ -1637,10 +1643,8 @@ function renderCard(id){
   if(c.type==='dish' && c.halls) c.halls.split(',').forEach(function(h){ meta.push('<span class="meta-hall" title="'+esc(h)+'">'+hallLabel(h,h)+'</span>'); });
   if(c.deleted) meta.push('<span class="m-del">В корзине</span>');
   html += '<div class="meta-line">'+meta.join('<i>·</i>')+'</div>';
-  if(canEdit()){
-    html += (c.photoId?'':'<div class="photo-actions"><button class="btn ghost small" data-act="photo">'+ic('camera')+'Добавить фото</button></div>')+
-      '<input type="file" accept="image/*" id="photoInput" style="display:none">';
-  }
+  var photoBtn = canEdit() ? (c.photoId?'':'<div class="photo-actions"><button class="btn ghost small" data-act="photo">'+ic('camera')+'Добавить фото</button></div>')+
+      '<input type="file" accept="image/*" id="photoInput" style="display:none">' : '';
   // выход + пересчёт + раздел меню — один графитовый блок
   var sc = state.scale[id] || '';
   var factor = 1, scaleHtml = '';
@@ -1657,21 +1661,25 @@ function renderCard(id){
     // у блюда: выход — 1 порция, плюс время отдачи и аллергены. Пересчёт оставлен только для ПФ.
     scaleHtml=''; factor=1;
     var none=function(t){ return '<span class="none">'+t+'</span>'; };
-    html += '<div class="dish-info">'+
+    var dishInfo = '<div class="dish-info">'+
       '<div class="di-row"><span>Выход</span><b>1 порция</b></div>'+
       '<div class="di-row"><span>Время отдачи</span><b>'+(c.serveTime?esc(c.serveTime)+(/^\d+([.,]\d+)?$/.test(c.serveTime)?' мин':''):none('не указано'))+'</b></div>'+
       '<div class="di-row allerg"><span>Аллергены</span><b>'+(c.allergens?esc(c.allergens):none('не указаны'))+'</b></div></div>';
-  }else
-  html += '<div class="yb"><div class="yb-top"><div class="yb-y"><div class="lbl">'+(scaleHtml?'Базовый выход':'Выход')+'</div><div class="big">'+(c.yield!==''?fmtNum(c.yield)+' <small>'+esc(c.yieldUnit)+'</small>':'<span class="none">не указан</span>')+'</div></div>'+
-    (scaleHtml?'<div class="yb-sc">'+scaleHtml+'<span class="x" id="scaleX">'+(factor!==1?'× '+fmtNum(factor):'')+'</span></div>':'')+'</div>'+
-    (scaleHtml?quickScale():'')+
-    (c.type==='dish' && c.menuSection ? '<div class="yb-row"><span>Раздел меню</span><span>'+esc(c.menuSection)+'</span></div>' : '')+'</div>';
+  }else{
+    // ПФ: выход одной строкой, пересчёт раскрывается по кнопке — состав сразу под названием
+    var calcOpen = !!(scaleHtml && (state.scaleOpen[id] || (sc && Number(sc)>0)));
+    html += '<div class="ybar"><span class="ybar-l">Выход</span><b>'+(c.yield!==''?fmtNum(c.yield)+' '+esc(c.yieldUnit):'<span class="none">не указан</span>')+'</b>'+
+      (scaleHtml?'<button class="chip ybar-btn'+(calcOpen?' active':'')+'" id="scaleOpen" aria-expanded="'+calcOpen+'">Пересчитать</button>':'')+'</div>';
+    if(scaleHtml) html += '<div class="yb yb-calc" id="ybCalc"'+(calcOpen?'':' hidden')+'><div class="yb-top"><div class="yb-y"><div class="lbl">Сколько нужно сделать</div></div>'+
+      '<div class="yb-sc">'+scaleHtml+'<span class="x" id="scaleX">'+(factor!==1?'× '+fmtNum(factor):'')+'</span></div></div>'+quickScale()+'</div>';
+  }
   // состав
   html += '<div class="sec-title"><span>Состав</span><span>'+rows.length+' поз.</span></div>';
   if(!rows.length) html += emptyBox('Состав не заполнен', canEdit()?'Нажми «Редактировать» внизу':'Шеф ещё не внёс рецептуру');
   else html += '<div id="compBox">'+compTable(rows, factor)+'</div>';
   if(c.clean) html += actsHtml(c, rows, data.acts||[]);
   html += '</div><div class="col-b">';
+  if(c.type==='dish') html += dishInfo;
   // технология
   if(c.tech) html += '<div class="sec-title"><span>Технология</span></div><div class="tech">'+esc(c.tech)+'</div>';
   // входит в
@@ -1679,6 +1687,7 @@ function renderCard(id){
     html += '<div class="sec-title"><span>Входит в</span><span>'+data.usedIn.length+'</span></div><div class="used-in">'+
       data.usedIn.map(function(u){ return '<button data-open="'+esc(u.id)+'"><span>'+esc(u.name)+(u.type==='pf'?' <span class="badge pf">ПФ</span>':'')+'</span><span class="chev">'+ic('chev')+'</span></button>'; }).join('')+'</div>';
   }
+  html += photoBtn;
   if(canEdit()){
     html += '<div class="card-actions"><button class="btn primary" data-act="edit" data-id="'+esc(c.id)+'">Редактировать</button>'+
       '<div class="row2"><button class="btn ghost" data-act="copy" data-id="'+esc(c.id)+'">Сделать копию</button>'+
@@ -1690,6 +1699,14 @@ function renderCard(id){
   root.innerHTML = html;
   if($('wm')) $('wm').style.backgroundImage = watermark();
   bindRecipe(c,rows);
+  var so=$('scaleOpen');
+  if(so) so.onclick=function(){
+    var box=$('ybCalc'), open=box.hidden;
+    box.hidden=!open; so.classList.toggle('active',open); so.setAttribute('aria-expanded',String(open));
+    state.scaleOpen[c.id]=open;
+    if(open){ var s=$('scale'); if(s) s.focus(); }
+    else { var r=$('resetScale'); if(r) r.click(); }
+  };
   var pi=$('photoInput');
   if(pi) pi.onchange=function(){ if(pi.files && pi.files[0]) uploadPhoto(c.id, pi.files[0]); };
 }
