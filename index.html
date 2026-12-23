@@ -461,6 +461,7 @@
   @media(max-width:360px){.kitchen table.comp td:not(:first-child){font-size:17px}}
   @media(max-width:360px){.navbar.recipe .nav-title{font-size:14px}#kitchenToggle{padding:0 9px;font-size:13px}.yb-sc{width:108px}.steps{gap:3px}.steps button{padding:0}}
   .service .seg{margin:15px 0}.service .seg button{min-height:44px}
+  .login-tabs{margin:4px 0 12px}
   .guestList,.guestText{border-radius:18px;background:var(--card);overflow:hidden}
   .guestList button{width:100%;display:flex;align-items:center;gap:12px;padding:13px 14px;min-height:70px;color:white;border:none;background:none;text-align:left;font-size:17px;line-height:1.22;font-weight:550}
   .guestList button+button{border-top:1px solid #ffffff10}
@@ -838,7 +839,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='23.12 · android';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · вход кухня/сервис';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -935,8 +936,19 @@ function renderLogin(){
   }
   if(!loginState.users.length) html += '<div class="hint">Пользователей пока нет. Впиши PIN шефу в таблице, лист «Пользователи», дальше сотрудников можно добавлять в приложении.</div>';
   else{
-    html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444':'')+'</div><div class="login-users">';
-    loginState.users.forEach(function(n){ var rl=(loginState.roles||{})[n]; html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-u="'+esc(n)+'"><span class="person"><span class="person-name">'+esc(n)+'</span>'+(rl?'<small class="person-role">'+esc(rl)+'</small>':'')+'</span></button>'; });
+    html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444':'')+'</div>';
+    // Вход: вкладки «Кухня» и «Сервис», чтобы длинный список поваров не мешал официантам (и наоборот).
+    var roles=loginState.roles||{}, isSvc=function(n){ return roles[n]==='официант'; };
+    var kitchen=loginState.users.filter(function(n){ return !isSvc(n); }), service=loginState.users.filter(isSvc);
+    var tab=loginTab(), shown=loginState.users;
+    if(kitchen.length && service.length){
+      if(tab!=='service') tab='kitchen';
+      shown = tab==='service' ? service : kitchen;
+      html += '<div class="seg login-tabs"><button type="button" data-ltab="kitchen" class="'+(tab==='kitchen'?'sel':'')+'" aria-pressed="'+(tab==='kitchen')+'">Кухня <span class="seg-n">'+kitchen.length+'</span></button>'+
+        '<button type="button" data-ltab="service" class="'+(tab==='service'?'sel':'')+'" aria-pressed="'+(tab==='service')+'">Сервис <span class="seg-n">'+service.length+'</span></button></div>';
+    }
+    html += '<div class="login-users">';
+    shown.forEach(function(n){ var rl=(loginState.roles||{})[n]; html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-u="'+esc(n)+'"><span class="person"><span class="person-name">'+esc(n)+'</span>'+(rl?'<small class="person-role">'+esc(rl)+'</small>':'')+'</span></button>'; });
     html += '</div>';
     if(loginState.name) html += '<input type="password" inputmode="numeric" autocomplete="off" class="login-pin" id="pin" placeholder="PIN" value="'+esc(loginState.pin)+'">';
   }
@@ -944,6 +956,7 @@ function renderLogin(){
   if(loginState.name) html += '<button class="btn primary" id="loginGo" '+(loginState.busy||!loginState.pin?'disabled':'')+'>'+(loginState.busy?'Проверяю…':'Войти')+'</button>';
   html += '</div>';
   root.innerHTML = html;
+  root.querySelectorAll('[data-ltab]').forEach(function(b){ b.onclick=function(){ var t=b.getAttribute('data-ltab'); if(t===loginTab()) return; try{localStorage.setItem('olly.loginTab',t);}catch(e){} loginState.name=null; loginState.pin=''; loginState.error=''; renderLogin(); }; });
   root.querySelectorAll('[data-u]').forEach(function(b){ b.onclick=function(){ loginState.name=b.getAttribute('data-u'); loginState.pin=''; loginState.error=''; renderLogin(); var p=$('pin'); if(p) p.focus(); }; });
   var pin=$('pin');
   if(pin){
@@ -952,6 +965,7 @@ function renderLogin(){
   }
   if($('loginGo')) $('loginGo').onclick=doLogin;
 }
+function loginTab(){ try{ return localStorage.getItem('olly.loginTab')||'kitchen'; }catch(e){ return 'kitchen'; } }
 function doLogin(){
   if(loginState.busy || !loginState.pin) return;
   loginState.busy=true; loginState.error=''; renderLogin();
