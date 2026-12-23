@@ -67,8 +67,8 @@ function handleApi_(action, payload, token) {
       else if (action === 'getViews') result = Core.getViews(db, user);
       else if (action === 'listStaff') result = Core.listStaff(db, user);
       else if (action === 'importCards') result = payload.dryRun ? Core.importCards(db, user, payload) : withLock_(function () { return Core.importCards(db, user, payload); });
-      else if (action === 'saveAct') result = withLock_(function () { return Core.saveAct(db, user, payload); });
-      else if (action === 'deleteAct') result = withLock_(function () { return Core.deleteAct(db, user, payload); });
+      else if (action === 'saveAct') result = saveActWithPhoto_(db, user, payload);
+      else if (action === 'deleteAct') { result = withLock_(function () { return Core.deleteAct(db, user, payload); }); if (result && result.oldPhotoId) { try { DriveApp.getFileById(result.oldPhotoId).setTrashed(true); } catch (e) {} } }
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
@@ -233,6 +233,23 @@ function uploadPhoto_(db, user, p) {
   var res = withLock_(function () { return replacePhoto_(db, user, cardId, file.getId()); });
   if (res.error) { try { file.setTrashed(true); } catch (e) {} }
   else res.photoId = file.getId();
+  return res;
+}
+
+// Акт разбора с фото весов: фото кладём в ту же папку на Диске, ссылку — в строку акта.
+function saveActWithPhoto_(db, user, p) {
+  p = p || {};
+  var data = String(p.photo || '').replace(/^data:[^,]+,/, ''), file = null;
+  delete p.photo; p.photoId = '';
+  if (data) {
+    if (!user || user.role === 'waiter') return { error: 'forbidden', message: 'Нет доступа' };
+    if (data.length > 4 * 1024 * 1024) return { error: 'bad', message: 'Фото слишком большое' };
+    file = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', 'act_' + String(p.cardId || '') + '_' + Date.now() + '.jpg'));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    p.photoId = file.getId();
+  }
+  var res = withLock_(function () { return Core.saveAct(db, user, p); });
+  if (res && res.error && file) { try { file.setTrashed(true); } catch (e) {} }
   return res;
 }
 

@@ -567,6 +567,11 @@
   .act-nums{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:15px; color:var(--ink-soft);}
   .act-nums b{color:var(--ink); font-weight:650;}
   .act-note{font-size:13.5px; color:var(--ink-dim); margin-top:8px;}
+  .act-photo{position:relative; margin-top:10px; border-radius:12px; overflow:hidden; background:var(--card2); max-width:320px}
+  .act-photo img{display:block; width:100%; aspect-ratio:4/3; object-fit:contain}
+  .act-photo .zoom-open{position:absolute; inset:0; width:100%; height:100%; background:none; border:0}
+  .act-shot{display:flex; flex-wrap:wrap; align-items:center; gap:10px}
+  .act-shot-img{width:96px; height:72px; object-fit:cover; border-radius:10px}
   .act-btns{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
   .act-btns .act-del{color:#ff6b5f;}
   .acts-avg{font-size:14.5px; color:var(--ink-soft); margin:0 4px 10px;}
@@ -778,8 +783,16 @@ var Demo = (function(){
       case 'listStaff': return Core.listStaff(db, user);
       case 'importCards': return Core.importCards(db, user, p);
       case 'saveStaff': return Core.saveStaff(db, user, p);
-      case 'saveAct': return Core.saveAct(db, user, p);
-      case 'deleteAct': return Core.deleteAct(db, user, p);
+      case 'saveAct':
+        var apid='';
+        if(p.photo){ apid='demo:'+Date.now().toString(36); try{ localStorage.setItem('ttk_demo_photo_'+apid, p.photo); }catch(e){ return {error:'bad', message:'В демо на телефоне закончилось место под фото'}; } }
+        var ap=Object.assign({}, p, {photo:'', photoId:apid}), ar=Core.saveAct(db, user, ap);
+        if(ar.error && apid) localStorage.removeItem('ttk_demo_photo_'+apid);
+        return ar;
+      case 'deleteAct':
+        var dr=Core.deleteAct(db, user, p);
+        if(dr.oldPhotoId) localStorage.removeItem('ttk_demo_photo_'+dr.oldPhotoId);
+        return dr;
       case 'applyAct': return Core.applyAct(db, user, p);
     }
     return {error:'unknown', message:'Неизвестное действие'};
@@ -839,7 +852,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='23.12 · вход кухня/сервис';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · фото в актах';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -1976,6 +1989,7 @@ function actsHtml(c, rows, acts){
       return '<div class="act"><div class="act-top"><span>'+esc(fmtTime(a.time))+' · '+esc(a.user)+'</span><b>'+String(y).replace('.',',')+'%</b></div>'+
         '<div class="act-nums"><span>Брутто <b>'+fmtNum(a.gross)+'</b> '+esc(a.unit)+'</span><span>Нетто <b>'+fmtNum(a.net)+'</b> '+esc(a.unit)+'</span><span>Отход <b>'+fmtNum(a.waste)+'</b> '+esc(a.unit)+' · '+String(Math.round((100-y)*10)/10).replace('.',',')+'%</span></div>'+
         (a.product||a.note?'<div class="act-note">'+esc([a.product,a.note].filter(Boolean).join(' · '))+'</div>':'')+
+        (a.photoId?'<div class="act-photo"><img loading="lazy" src="'+esc(photoUrl(a.photoId,800))+'" data-pid="'+esc(a.photoId)+'" alt="Фото весов" onerror="railImgFail(this)"><button class="zoom-open" data-act="zoom" aria-label="Рассмотреть фото весов"></button></div>':'')+
         (canEdit()?'<div class="act-btns">'+(r?'<button class="btn ghost small" data-act="applyAct" data-id="'+esc(a.id)+'">Выход '+String(y).replace('.',',')+'% → в техкарту</button>':'')+
           '<button class="btn ghost small act-del" data-act="deleteAct" data-id="'+esc(a.id)+'">Удалить</button></div>':'')+'</div>';
     }).join('')+'</div>';
@@ -1992,6 +2006,7 @@ function actSheet(cardId){
     '<div class="field"><label>Чистый вес после зачистки, нетто</label><input class="inp" id="a_net" inputmode="decimal" placeholder="0"></div>'+
     '<div class="act-calc" id="a_calc">Отход и выход посчитаются сами</div>'+
     '<div class="field"><label>Примечание (поставщик, партия)</label><input class="inp" id="a_note" placeholder="Необязательно"></div>'+
+    '<div class="field"><label>Фото весов</label><div class="act-shot" id="a_shot"><button type="button" class="btn ghost small" id="a_pick">'+ic('camera')+'Сфотографировать</button><input type="file" accept="image/*" capture="environment" id="a_file" hidden></div></div>'+
     '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" data-ok>Сохранить акт</button></div>', function(ov){
       var g=ov.querySelector('#a_gross'), n=ov.querySelector('#a_net'), u=ov.querySelector('#a_unit'), calc=ov.querySelector('#a_calc');
       var val=function(el){ var v=parseFloat(String(el.value).replace(',','.').replace(/\s/g,'')); return isFinite(v)?v:0; };
@@ -2002,12 +2017,23 @@ function actSheet(cardId){
       g.oninput=n.oninput=u.onchange=upd;
       setTimeout(function(){ g.focus(); },50);
       ov.querySelector('[data-x]').onclick=closeSheet;
+      var shot=null, fi=ov.querySelector('#a_file'), box=ov.querySelector('#a_shot');
+      var drawShot=function(){
+        box.querySelectorAll('.act-shot-img,.act-shot-rm').forEach(function(x){ x.remove(); });
+        ov.querySelector('#a_pick').lastChild.textContent = shot ? 'Переснять' : 'Сфотографировать';
+        if(!shot) return;
+        box.insertAdjacentHTML('afterbegin','<img class="act-shot-img" alt="Фото весов" src="'+shot+'"><button type="button" class="btn ghost small act-shot-rm">Убрать</button>');
+        box.querySelector('.act-shot-rm').onclick=function(){ shot=null; drawShot(); };
+      };
+      ov.querySelector('#a_pick').onclick=function(){ fi.click(); };
+      fi.onchange=function(){ if(!fi.files||!fi.files[0]) return; compressImage(fi.files[0]).then(function(d){ shot=d; drawShot(); }).catch(function(e){ toast(e.message); }); fi.value=''; };
       var ok=ov.querySelector('[data-ok]');
       ok.onclick=function(){
         ok.disabled=true;
-        api('saveAct',{cardId:cardId, gross:g.value, net:n.value, unit:u.value, note:ov.querySelector('#a_note').value, product:r?r.name:''})
+        if(shot) ok.textContent='Загружаю фото…';
+        api('saveAct',{cardId:cardId, gross:g.value, net:n.value, unit:u.value, note:ov.querySelector('#a_note').value, product:r?r.name:'', photo:shot||''})
           .then(function(){ closeSheet(); toast('Акт сохранён'); delete state.cards[cardId]; render(); })
-          .catch(function(e){ ok.disabled=false; toast(e.message); });
+          .catch(function(e){ ok.disabled=false; ok.textContent='Сохранить акт'; toast(e.message); });
       };
     });
 }

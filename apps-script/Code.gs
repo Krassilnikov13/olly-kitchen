@@ -69,8 +69,8 @@ function handleApi_(action, payload, token) {
       else if (action === 'getViews') result = Core.getViews(db, user);
       else if (action === 'listStaff') result = Core.listStaff(db, user);
       else if (action === 'importCards') result = payload.dryRun ? Core.importCards(db, user, payload) : withLock_(function () { return Core.importCards(db, user, payload); });
-      else if (action === 'saveAct') result = withLock_(function () { return Core.saveAct(db, user, payload); });
-      else if (action === 'deleteAct') result = withLock_(function () { return Core.deleteAct(db, user, payload); });
+      else if (action === 'saveAct') result = saveActWithPhoto_(db, user, payload);
+      else if (action === 'deleteAct') { result = withLock_(function () { return Core.deleteAct(db, user, payload); }); if (result && result.oldPhotoId) { try { DriveApp.getFileById(result.oldPhotoId).setTrashed(true); } catch (e) {} } }
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
@@ -238,6 +238,23 @@ function uploadPhoto_(db, user, p) {
   return res;
 }
 
+// Акт разбора с фото весов: фото кладём в ту же папку на Диске, ссылку — в строку акта.
+function saveActWithPhoto_(db, user, p) {
+  p = p || {};
+  var data = String(p.photo || '').replace(/^data:[^,]+,/, ''), file = null;
+  delete p.photo; p.photoId = '';
+  if (data) {
+    if (!user || user.role === 'waiter') return { error: 'forbidden', message: 'Нет доступа' };
+    if (data.length > 4 * 1024 * 1024) return { error: 'bad', message: 'Фото слишком большое' };
+    file = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', 'act_' + String(p.cardId || '') + '_' + Date.now() + '.jpg'));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    p.photoId = file.getId();
+  }
+  var res = withLock_(function () { return Core.saveAct(db, user, p); });
+  if (res && res.error && file) { try { file.setTrashed(true); } catch (e) {} }
+  return res;
+}
+
 function replacePhoto_(db, user, cardId, newId) {
   var res = Core.setPhoto(db, user, cardId, newId);
   if (res.ok && res.oldPhotoId) {
@@ -290,7 +307,7 @@ var Core = (function () {
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
     acks: ['time','user','cardId','cardName','revision','changedAt'],
-    acts: ['id','time','user','cardId','cardName','product','unit','gross','net','waste','note'],
+    acts: ['id','time','user','cardId','cardName','product','unit','gross','net','waste','note','photoId'],
     views: ['time', 'user', 'cardId', 'cardName']
   };
   var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора' };
@@ -554,10 +571,10 @@ var Core = (function () {
     var unit = UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : 'г';
     var act = { id: newId('a'), time: nowIso(), user: user.name, cardId: c.id, cardName: str(c.name),
       product: str(p.product).slice(0, 120), unit: unit, gross: gross, net: net,
-      waste: Math.round((gross - net) * 1000) / 1000, note: str(p.note).slice(0, 300) };
+      waste: Math.round((gross - net) * 1000) / 1000, note: str(p.note).slice(0, 300), photoId: str(p.photoId) };
     db.add('acts', act);
     db.add('log', { time: act.time, user: user.name, cardId: c.id, cardName: str(c.name), action: 'Акт разбора',
-      details: 'Брутто ' + gross + ' ' + unit + ' → нетто ' + net + ' ' + unit + ', выход ' + round1(net / gross * 100) + '%' + (act.note ? '; ' + act.note : '') });
+      details: 'Брутто ' + gross + ' ' + unit + ' → нетто ' + net + ' ' + unit + ', выход ' + round1(net / gross * 100) + '%' + (act.note ? '; ' + act.note : '') + (act.photoId ? '; с фото' : '') });
     return { ok: true, id: act.id };
   }
   function deleteAct(db, user, p) {
@@ -565,9 +582,10 @@ var Core = (function () {
     var all = db.get('acts'), a = all.filter(function (x) { return x.id === str(p.id); })[0];
     if (!a) return fail('not_found', 'Акт не найден');
     db.set('acts', all.filter(function (x) { return x.id !== a.id; }));
+    var oldPhotoId = str(a.photoId);
     db.add('log', { time: nowIso(), user: user.name, cardId: a.cardId, cardName: a.cardName, action: 'Акт удалён',
       details: 'Акт от ' + str(a.time).slice(0, 10) + ' (' + a.user + '): брутто ' + a.gross + ' → нетто ' + a.net + ' ' + a.unit });
-    return { ok: true };
+    return { ok: true, oldPhotoId: oldPhotoId };
   }
   // Перенести выход из акта в техкарту зачистки: нетто строки сохраняем, брутто пересчитываем по выходу акта.
   function applyAct(db, user, p) {
@@ -657,7 +675,7 @@ var Core = (function () {
     var clean = isClean(c, all.filter(function (r) { return r.cardId === id; }));
     var acts = clean ? db.get('acts').filter(function (a) { return a.cardId === id; }).map(function (a) {
       return { id: str(a.id), time: str(a.time), user: str(a.user), product: str(a.product), unit: str(a.unit) || 'г',
-        gross: num(a.gross), net: num(a.net), waste: num(a.waste), note: str(a.note) };
+        gross: num(a.gross), net: num(a.net), waste: num(a.waste), note: str(a.note), photoId: str(a.photoId) };
     }).sort(function (x, y) { return x.time < y.time ? 1 : -1; }) : [];
     return {
       card: {
