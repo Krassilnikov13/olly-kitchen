@@ -15,6 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png?v=rings1">
 <link rel="icon" type="image/png" href="icon-512.png?v=rings1">
 <style>
@@ -837,7 +838,7 @@ function photoFallback(img){
   if(id && !img.dataset.fb){ img.dataset.fb='1'; img.src='https://lh3.googleusercontent.com/d/'+encodeURIComponent(id); }
 }
 
-var APP_BUILD='21.12 · зачистки';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · android';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
