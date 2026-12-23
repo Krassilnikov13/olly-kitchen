@@ -876,7 +876,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='23.12 · выход по последнему акту';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='23.12 · зачистка: нетто = выход';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -2028,12 +2028,19 @@ function actsHtml(c, rows, acts){
         '<div class="act-nums"><span>Брутто <b>'+fmtNum(a.gross)+'</b> '+esc(a.unit)+'</span><span>Нетто <b>'+fmtNum(a.net)+'</b> '+esc(a.unit)+'</span><span>Отход <b>'+fmtNum(a.waste)+'</b> '+esc(a.unit)+' · '+String(Math.round((100-y)*10)/10).replace('.',',')+'%</span></div>'+
         (a.product||a.note?'<div class="act-note">'+esc([a.product,a.note].filter(Boolean).join(' · '))+'</div>':'')+
         (a.photoId?'<div class="act-photos">'+a.photoId.split(',').filter(Boolean).map(function(pid,i){ return '<div class="act-photo"><img loading="lazy" src="'+esc(photoUrl(pid,800))+'" data-pid="'+esc(pid)+'" alt="Фото '+(i+1)+' к акту" onerror="railImgFail(this)"><button class="zoom-open" data-act="zoom" aria-label="Рассмотреть фото '+(i+1)+'"></button></div>'; }).join('')+'</div>':'')+
-        (canEdit()?'<div class="act-btns">'+(r&&ai>0?'<button class="btn ghost small" data-act="applyAct" data-id="'+esc(a.id)+'">Выход '+String(y).replace('.',',')+'% → в техкарту</button>':'')+
+        (canEdit()?'<div class="act-btns">'+(r&&(ai>0||!actInCard(c,r,a))?'<button class="btn ghost small" data-act="applyAct" data-id="'+esc(a.id)+'">Выход '+String(y).replace('.',',')+'% → в техкарту</button>':'')+
           '<button class="btn ghost small act-del" data-act="deleteAct" data-id="'+esc(a.id)+'">Удалить</button></div>':'')+'</div>';
     }).join('')+'</div>';
   } else h += '<div class="acts-empty">Актов пока нет. Пришёл продукт — взвесь до и после зачистки и запиши.</div>';
   if(me().role!=='waiter') h += '<button class="btn primary act-new" data-act="newAct" data-id="'+esc(c.id)+'">+ Акт разбора</button>';
   return h;
+}
+// последний акт уже в техкарте? (нетто = выход, брутто/нетто как в акте)
+function actInCard(c,r,a){
+  if(!(Number(r.gross)>0&&Number(r.net)>0)) return false;
+  var y=Number(c.yield), conv={'г|г':1,'кг|г':1000,'г|кг':0.001,'л|мл':1000,'мл|л':0.001,'л|л':1,'мл|мл':1,'кг|кг':1,'шт|шт':1}[(c.yieldUnit||'г')+'|'+r.unit];
+  if(y>0&&conv&&Math.abs(y*conv-Number(r.net))>0.05) return false;
+  return Math.abs(r.gross/r.net - a.gross/a.net) < 0.002;
 }
 function actSheet(cardId){
   var data=state.cards[cardId]; if(!data||!data.card) return;

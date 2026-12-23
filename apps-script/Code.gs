@@ -588,6 +588,16 @@ var Core = (function () {
     var ap = actToCard_(db, user, act);
     return { ok: true, id: act.id, applied: ap.ok ? round1(net / gross * 100) : '' };
   }
+  function yieldIn_(c, unit) {
+    var y = num(c.yield), yu = str(c.yieldUnit) || 'г';
+    if (!(y > 0)) return '';
+    if (yu === unit) return y;
+    if (yu === 'кг' && unit === 'г') return y * 1000;
+    if (yu === 'г' && unit === 'кг') return y / 1000;
+    if (yu === 'л' && unit === 'мл') return y * 1000;
+    if (yu === 'мл' && unit === 'л') return y / 1000;
+    return '';
+  }
   function lastAct_(db, cardId) {
     return db.get('acts').filter(function (x) { return x.cardId === cardId; })
       .sort(function (a, b) { return str(b.time) < str(a.time) ? -1 : str(b.time) > str(a.time) ? 1 : 0; })[0] || null;
@@ -602,7 +612,9 @@ var Core = (function () {
     var ratio = num(a.net) / num(a.gross);
     if (!(ratio > 0)) return fail('bad', 'В акте нет веса');
     var r = res.rows[0], c = res.card;
-    var net = r.net !== '' ? r.net : (c.yield !== '' ? c.yield : num(a.net));
+    // нетто зачистки = её выход (1 кг чищеного → столько-то сырья); если выхода нет — прежнее нетто строки
+    var net = yieldIn_(c, r.unit);
+    if (net === '') net = r.net !== '' ? r.net : num(a.net);
     var gross = Math.round(net / ratio * 10) / 10;
     if (r.gross !== '' && Math.abs(num(r.gross) - gross) < 0.05) return { ok: true, same: true };
     return save(db, editor, { card: { id: c.id, type: 'pf', name: c.name, section: c.section, yield: c.yield, yieldUnit: c.yieldUnit, tech: c.tech, prep: 'clean' },
