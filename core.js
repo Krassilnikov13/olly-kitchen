@@ -279,10 +279,10 @@ var Core = (function () {
     var unit = UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : 'г';
     var act = { id: newId('a'), time: nowIso(), user: user.name, cardId: c.id, cardName: str(c.name),
       product: str(p.product).slice(0, 120), unit: unit, gross: gross, net: net,
-      waste: Math.round((gross - net) * 1000) / 1000, note: str(p.note).slice(0, 300), photoId: str(p.photoId) };
+      waste: Math.round((gross - net) * 1000) / 1000, note: str(p.note).slice(0, 300), photoId: str(p.photoId).split(',').filter(Boolean).slice(0, 6).join(',') };
     db.add('acts', act);
     db.add('log', { time: act.time, user: user.name, cardId: c.id, cardName: str(c.name), action: 'Акт разбора',
-      details: 'Брутто ' + gross + ' ' + unit + ' → нетто ' + net + ' ' + unit + ', выход ' + round1(net / gross * 100) + '%' + (act.note ? '; ' + act.note : '') + (act.photoId ? '; с фото' : '') });
+      details: 'Брутто ' + gross + ' ' + unit + ' → нетто ' + net + ' ' + unit + ', выход ' + round1(net / gross * 100) + '%' + (act.note ? '; ' + act.note : '') + (act.photoId ? '; фото: ' + act.photoId.split(',').length : '') });
     return { ok: true, id: act.id };
   }
   function deleteAct(db, user, p) {

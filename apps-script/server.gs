@@ -68,7 +68,7 @@ function handleApi_(action, payload, token) {
       else if (action === 'listStaff') result = Core.listStaff(db, user);
       else if (action === 'importCards') result = payload.dryRun ? Core.importCards(db, user, payload) : withLock_(function () { return Core.importCards(db, user, payload); });
       else if (action === 'saveAct') result = saveActWithPhoto_(db, user, payload);
-      else if (action === 'deleteAct') { result = withLock_(function () { return Core.deleteAct(db, user, payload); }); if (result && result.oldPhotoId) { try { DriveApp.getFileById(result.oldPhotoId).setTrashed(true); } catch (e) {} } }
+      else if (action === 'deleteAct') { result = withLock_(function () { return Core.deleteAct(db, user, payload); }); if (result && result.oldPhotoId) trash_(String(result.oldPhotoId).split(',')); }
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
@@ -239,18 +239,24 @@ function uploadPhoto_(db, user, p) {
 // Акт разбора с фото весов: фото кладём в ту же папку на Диске, ссылку — в строку акта.
 function saveActWithPhoto_(db, user, p) {
   p = p || {};
-  var data = String(p.photo || '').replace(/^data:[^,]+,/, ''), file = null;
-  delete p.photo; p.photoId = '';
-  if (data) {
-    if (!user || user.role === 'waiter') return { error: 'forbidden', message: 'Нет доступа' };
-    if (data.length > 4 * 1024 * 1024) return { error: 'bad', message: 'Фото слишком большое' };
-    file = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', 'act_' + String(p.cardId || '') + '_' + Date.now() + '.jpg'));
+  var list = (Array.isArray(p.photos) ? p.photos : (p.photo ? [p.photo] : [])).slice(0, 6), files = [];
+  delete p.photo; delete p.photos; p.photoId = '';
+  if (list.length && (!user || user.role === 'waiter')) return { error: 'forbidden', message: 'Нет доступа' };
+  for (var i = 0; i < list.length; i++) {
+    var data = String(list[i] || '').replace(/^data:[^,]+,/, '');
+    if (!data) continue;
+    if (data.length > 4 * 1024 * 1024) { trash_(files); return { error: 'bad', message: 'Фото слишком большое' }; }
+    var file = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', 'act_' + String(p.cardId || '') + '_' + Date.now() + '_' + i + '.jpg'));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    p.photoId = file.getId();
+    files.push(file.getId());
   }
+  p.photoId = files.join(',');
   var res = withLock_(function () { return Core.saveAct(db, user, p); });
-  if (res && res.error && file) { try { file.setTrashed(true); } catch (e) {} }
+  if (res && res.error) trash_(files);
   return res;
+}
+function trash_(ids) {
+  (ids || []).forEach(function (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
 }
 
 function replacePhoto_(db, user, cardId, newId) {
