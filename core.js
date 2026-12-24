@@ -138,6 +138,7 @@ var Core = (function () {
     if (v === 'admin' || v === 'админ') return 'admin';
     if (v === 'sous' || v === 'сушеф') return 'sous';
     if (v === 'waiter' || v === 'официант') return 'waiter';
+    if (v === 'accountant' || v === 'бухгалтер') return 'accountant';
     return 'cook';
   }
   function canEdit(u) { return !!u && (u.role === 'admin' || u.role === 'sous'); }
@@ -165,8 +166,8 @@ var Core = (function () {
   }
 
   // ---------- сотрудники (только шеф) ----------
-  var ROLE_WORD = { admin: 'админ', sous: 'су-шеф', cook: 'повар', waiter: 'официант' };
-  var ROLE_HUMAN = { admin: 'шеф', sous: 'су-шеф', cook: 'повар', waiter: 'официант' };
+  var ROLE_WORD = { admin: 'админ', sous: 'су-шеф', cook: 'повар', waiter: 'официант', accountant: 'бухгалтер' };
+  var ROLE_HUMAN = { admin: 'шеф', sous: 'су-шеф', cook: 'повар', waiter: 'официант', accountant: 'бухгалтер' };
 
   function listStaff(db, user) {
     if (!user || user.role !== 'admin') return fail('forbidden', 'Только для шефа');
@@ -269,7 +270,7 @@ var Core = (function () {
   function round1(n) { return Math.round(n * 10) / 10; }
   // Акт разбора: пришло (брутто) → чистый вес (нетто), отход и выход считаются сами. Заполнять могут и повара.
   function saveAct(db, user, p) {
-    if (!user || user.role === 'waiter') return fail('forbidden', 'Нет доступа');
+    if (!user || user.role === 'waiter' || user.role === 'accountant') return fail('forbidden', 'Нет доступа');
     p = p || {};
     var c = db.get('cards').filter(function (x) { return x.id === str(p.cardId) && !x.deleted; })[0];
     if (!c || c.type !== 'pf') return fail('not_found', 'Карта не найдена');
@@ -363,12 +364,15 @@ var Core = (function () {
     });
     return out;
   }
+  function canBooks(u) { return canEdit(u) || (!!u && u.role === 'accountant'); }
   function iikoReport(db, user) {
-    if (!canEdit(user)) return fail('forbidden', 'Только для шефа и су-шефа');
-    return { items: cleanCoefs_(db).filter(function (x) { return x.pending; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); }) };
+    if (!canBooks(user)) return fail('forbidden', 'Нет доступа');
+    var all = cleanCoefs_(db).sort(function (a, b) { return a.name.localeCompare(b.name, 'ru'); });
+    return { items: all.filter(function (x) { return x.pending; }),
+      all: all.map(function (x) { return { id: x.id, name: x.name, yieldPct: x.yieldPct, coef: x.coef, actAt: x.act ? x.act.time : '' }; }) };
   }
   function iikoMark(db, user, p) {
-    if (!canEdit(user)) return fail('forbidden', 'Только для шефа и су-шефа');
+    if (!canBooks(user)) return fail('forbidden', 'Нет доступа');
     var ids = {}; ((p && p.ids) || []).forEach(function (i) { ids[str(i)] = true; });
     var now = nowIso(), n = 0;
     cleanCoefs_(db).forEach(function (x) {
@@ -394,7 +398,7 @@ var Core = (function () {
   function index(db, user) {
     var receipts=readings(db,user);
     var me = { name: user.name, role: user.role };
-    if (user.role === 'waiter') return { cards: [], me: me, canEdit: false };
+    if (user.role === 'waiter' || user.role === 'accountant') return { cards: [], me: me, canEdit: false };
     var edit = canEdit(user);
     var rows = db.get('rows');
     var ing = {};
@@ -430,6 +434,8 @@ var Core = (function () {
     var c = byId[id];
     if (!c || (c.deleted && !edit)) return fail('not_found', 'Карта не найдена');
     var all = db.get('rows');
+    // бухгалтер видит только зачистки (сырьё → чистый вес и акты), рецепты — нет
+    if (user.role === 'accountant' && !isClean(c, all.filter(function (r) { return r.cardId === id; }))) return fail('forbidden', 'Нет доступа');
     var rows = all.filter(function (r) { return r.cardId === id; })
       .sort(function (a, b) { return (num(a.pos) || 0) - (num(b.pos) || 0); })
       .map(function (r) {
@@ -464,7 +470,7 @@ var Core = (function () {
         deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy), pending: needsAck(user,c,readings(db,user)), revision: str(c.revision), changedAt: str(c.changedAt)
       },
       rows: rows,
-      usedIn: usedIn,
+      usedIn: user.role === 'accountant' ? [] : usedIn,
       acts: acts
     };
   }

@@ -701,7 +701,7 @@ function fmtTime(iso){
 }
 var toastTimer=null;
 function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ t.classList.remove('show'); }, 2200); }
-function roleName(r){ return {admin:'шеф', sous:'су-шеф', cook:'повар', waiter:'официант'}[r] || r; }
+function roleName(r){ return {admin:'шеф', sous:'су-шеф', cook:'повар', waiter:'официант', accountant:'бухгалтер'}[r] || r; }
 
 /* ---------- ДЕМО-СЕРВЕР (вместо Google, данные на телефоне) ---------- */
 var Demo = (function(){
@@ -712,7 +712,8 @@ var Demo = (function(){
       {name:'Вадим (шеф)', pin:'1111', role:'admin', active:'да'},
       {name:'Су-шеф', pin:'2222', role:'sous', active:'да'},
       {name:'Повар', pin:'3333', role:'cook', active:'да'},
-      {name:'Официант', pin:'4444', role:'waiter', active:'да'}
+      {name:'Официант', pin:'4444', role:'waiter', active:'да'},
+      {name:'Бухгалтер', pin:'5555', role:'бухгалтер', active:'да'}
     ], cards:[], rows:[], log:[], views:[] };
     var db = makeDb();
     Core.seedMenu(db);
@@ -876,7 +877,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='23.12 · импорт: привязка строк';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='24.12 · аккаунт бухгалтера';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -975,7 +976,7 @@ function renderLogin(){
   }
   if(!loginState.users.length) html += '<div class="hint">Пользователей пока нет. Впиши PIN шефу в таблице, лист «Пользователи», дальше сотрудников можно добавлять в приложении.</div>';
   else{
-    html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444':'')+'</div>';
+    html += '<div class="hint">Выбери себя и введи свой PIN'+(DEMO?'<br><b>Демо:</b> PIN шефа 1111, су-шефа 2222, повара 3333, официанта 4444, бухгалтера 5555':'')+'</div>';
     // Вход: вкладки «Кухня» и «Сервис», чтобы длинный список поваров не мешал официантам (и наоборот).
     var roles=loginState.roles||{}, isSvc=function(n){ return roles[n]==='официант'; };
     var kitchen=loginState.users.filter(function(n){ return !isSvc(n); }), service=loginState.users.filter(isSvc);
@@ -1505,7 +1506,7 @@ function bindRecipe(c,rows){
 }
 
 /* ---------- СОТРУДНИКИ (только шеф) ---------- */
-var ROLES = [['admin','Шеф'],['sous','Су-шеф'],['cook','Повар'],['waiter','Официант']];
+var ROLES = [['admin','Шеф'],['sous','Су-шеф'],['cook','Повар'],['waiter','Официант'],['accountant','Бухгалтер']];
 var ROLE_HINT = {admin:'Всё, включая сотрудников и просмотры', sous:'Видит и правит все техкарты', cook:'Только смотрит техкарты, с водяным знаком', waiter:'Только раздел для зала'};
 function loadStaff(){
   return api('listStaff').then(function(r){ state.staff=r; render(); }).catch(function(e){ if(e.message!=='auth') toast(e.message); });
@@ -2032,7 +2033,7 @@ function actsHtml(c, rows, acts){
           '<button class="btn ghost small act-del" data-act="deleteAct" data-id="'+esc(a.id)+'">Удалить</button></div>':'')+'</div>';
     }).join('')+'</div>';
   } else h += '<div class="acts-empty">Актов пока нет. Пришёл продукт — взвесь до и после зачистки и запиши.</div>';
-  if(me().role!=='waiter') h += '<button class="btn primary act-new" data-act="newAct" data-id="'+esc(c.id)+'">+ Акт разбора</button>';
+  if(me().role!=='waiter'&&!isBooks()) h += '<button class="btn primary act-new" data-act="newAct" data-id="'+esc(c.id)+'">+ Акт разбора</button>';
   return h;
 }
 // последний акт уже в техкарте? (нетто = выход, брутто/нетто как в акте)
@@ -2158,34 +2159,45 @@ function iikoText(items){
       (links.length?'Фото: '+links.join(' ')+'\n':'');
   }).join('\n');
 }
+function isBooks(){ return me().role==='accountant'; }
 function renderIiko(){
-  var html = header({back:true, title:'Выход зачисток → бухгалтеру'})+'<main>';
+  var books=isBooks();
+  var html = (books ? pageHead('Зачистки для iiko', 'Выход и акты разбора') : header({back:true, title:'Выход зачисток → бухгалтеру'}))+'<main>';
   if(!state.iiko){
     $('root').innerHTML = html+'<div class="loading">Загрузка…</div></main>';
-    api('iikoReport').then(function(r){ state.iiko=r.items||[]; render(); }).catch(function(e){ toast(e.message); });
+    api('iikoReport').then(function(r){ state.iiko={items:r.items||[], all:r.all||[]}; render(); }).catch(function(e){ toast(e.message); });
     return;
   }
-  var items=state.iiko;
-  if(!items.length){ $('root').innerHTML = html+emptyBox('Всё внесено в iiko', 'Когда по зачистке запишут новый акт и выход поменяется, она появится здесь')+'</main>'; return; }
-  html += '<div class="iiko-sub">Выход поменялся по актам разбора и ещё не отмечен как внесённый в iiko. Отправь список бухгалтеру, а когда она внесёт — отметь.</div>';
-  html += '<div class="iiko-list">'+items.map(function(x){
-    var a=x.act, pids=a&&a.photoId?a.photoId.split(',').filter(Boolean):[];
-    return '<div class="iiko-item"><button class="iiko-name" data-open="'+esc(x.id)+'">'+esc(x.name)+(x.iikoCode?' <span class="iiko-code">'+esc(x.iikoCode)+'</span>':'')+'</button>'+
-      '<div class="iiko-nums"><span>Выход <b>'+coefStr(x.yieldPct)+'%</b></span><span>брутто/нетто <b>'+coefStr(x.coef)+'</b></span>'+
-      (x.sentCoef!==''?'<span class="iiko-was">было '+coefStr(x.sentYield)+'% · '+coefStr(x.sentCoef)+'</span>':'<span class="iiko-was">в iiko ещё не отмечали</span>')+'</div>'+
-      (a?'<div class="iiko-act">Акт '+esc(fmtTime(a.time))+' · '+esc(a.user)+': '+fmtNum(a.gross)+' '+esc(a.unit)+' → '+fmtNum(a.net)+' '+esc(a.unit)+(pids.length?' · фото '+pids.length:'')+'</div>':'')+
-      (pids.length?'<div class="iiko-ph">'+pids.slice(0,3).map(function(p){ return '<img loading="lazy" src="'+esc(photoUrl(p,200))+'" alt="" onerror="railImgFail(this)">'; }).join('')+'</div>':'')+
-      '</div>';
-  }).join('')+'</div>';
-  html += '<div class="card-actions"><button class="btn primary" id="iikoSend">Отправить бухгалтеру</button><button class="btn ghost" id="iikoDone">Внесено в iiko — отметить ('+items.length+')</button></div></main>';
-  $('root').innerHTML = html;
-  $('iikoSend').onclick=function(){
+  var items=state.iiko.items, all=state.iiko.all;
+  if(!items.length) html += emptyBox('Всё внесено в iiko', 'Когда по зачистке запишут новый акт и выход поменяется, она появится здесь');
+  else {
+    html += '<div class="iiko-sub">'+(books?'Выход этих зачисток поменялся по актам разбора. Внеси новые коэффициенты в iiko и отметь внизу.':'Выход поменялся по актам разбора и ещё не отмечен как внесённый в iiko. Отправь список бухгалтеру, а когда она внесёт — отметь.')+'</div>';
+    html += '<div class="iiko-list">'+items.map(function(x){
+      var a=x.act, pids=a&&a.photoId?a.photoId.split(',').filter(Boolean):[];
+      return '<div class="iiko-item"><button class="iiko-name" data-open="'+esc(x.id)+'">'+esc(x.name)+(x.iikoCode?' <span class="iiko-code">'+esc(x.iikoCode)+'</span>':'')+'</button>'+
+        '<div class="iiko-nums"><span>Выход <b>'+coefStr(x.yieldPct)+'%</b></span><span>брутто/нетто <b>'+coefStr(x.coef)+'</b></span>'+
+        (x.sentCoef!==''?'<span class="iiko-was">было '+coefStr(x.sentYield)+'% · '+coefStr(x.sentCoef)+'</span>':'<span class="iiko-was">в iiko ещё не отмечали</span>')+'</div>'+
+        (a?'<div class="iiko-act">Акт '+esc(fmtTime(a.time))+' · '+esc(a.user)+': '+fmtNum(a.gross)+' '+esc(a.unit)+' → '+fmtNum(a.net)+' '+esc(a.unit)+(pids.length?' · фото '+pids.length:'')+'</div>':'')+
+        (pids.length?'<div class="iiko-ph">'+pids.slice(0,3).map(function(p){ return '<img loading="lazy" src="'+esc(photoUrl(p,200))+'" alt="" onerror="railImgFail(this)">'; }).join('')+'</div>':'')+
+        '</div>';
+    }).join('')+'</div>';
+    html += '<div class="card-actions">'+(books?'':'<button class="btn primary" id="iikoSend">Отправить бухгалтеру</button>')+
+      '<button class="btn '+(books?'primary':'ghost')+'" id="iikoDone">Внесено в iiko — отметить ('+items.length+')</button></div>';
+  }
+  if(books){
+    html += '<div class="sec-title"><span>Все зачистки</span><span>'+all.length+'</span></div><div class="used-in">'+
+      all.map(function(x){ return '<button data-open="'+esc(x.id)+'"><span>'+esc(x.name)+' <span class="iiko-was">· '+coefStr(x.yieldPct)+'% · '+coefStr(x.coef)+(x.actAt?'':' · без акта')+'</span></span><span class="chev">'+ic('chev')+'</span></button>'; }).join('')+'</div>'+
+      '<div class="menu-group" style="margin-top:22px"><button data-m="logout" class="danger">'+ic('exit')+'<span class="lbl">Выйти</span></button></div>'+
+      '<div class="app-build">Версия '+APP_BUILD+'</div>';
+  }
+  $('root').innerHTML = html+'</main>';
+  if($('iikoSend')) $('iikoSend').onclick=function(){
     var text=iikoText(items);
     if(navigator.share) navigator.share({text:text}).catch(function(){});
     else if(navigator.clipboard) navigator.clipboard.writeText(text).then(function(){ toast('Текст скопирован — вставь в чат бухгалтеру'); });
   };
-  $('iikoDone').onclick=function(){
-    confirmSheet('Отметить как внесённое?', 'Бухгалтер уже внесла новый выход в iiko? Список очистится, а зачистка вернётся сюда, когда по ней снова поменяется выход.', 'Да, внесено', false, function(){
+  if($('iikoDone')) $('iikoDone').onclick=function(){
+    confirmSheet('Отметить как внесённое?', books?'Новые коэффициенты внесены в iiko? Список очистится, а зачистка вернётся сюда, когда по ней снова поменяется выход.':'Бухгалтер уже внесла новый выход в iiko? Список очистится, а зачистка вернётся сюда, когда по ней снова поменяется выход.', 'Да, внесено', false, function(){
       api('iikoMark',{ids:items.map(function(x){return x.id;})}).then(function(r){ toast('Отмечено: '+r.marked); state.iiko=null; render(); }).catch(function(e){ toast(e.message); });
     });
   };
@@ -2285,6 +2297,8 @@ function render(){
   if(!auth){ renderLogin(); return; }
   if(me().role==='waiter'||(canEdit()&&route().view==='service')){renderWaiter();return;}
   if(route().view==='lab'&&canEdit()){renderLab(route().id);return;}
+  // бухгалтер: только зачистки и их акты
+  if(isBooks()){ if(route().view==='card') renderCard(route().id); else renderIiko(); return; }
   restoreIndex();
   if((state.index===null || state.stale) && !state.loading){ state.stale=false; loadIndex(); }
   var r = route();
