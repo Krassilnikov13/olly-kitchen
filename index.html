@@ -877,7 +877,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='24.12 · аккаунт бухгалтера';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='24.12 · бухгалтер: техкарты без знака';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -1320,6 +1320,7 @@ function renderProfile(){
     '<div class="me-note">'+(!ready ? 'Загружаю техкарты…' : canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав') : 'Роль: '+esc(roleName(u.role)))+'</div>'+
     '<span class="olly-rings" aria-hidden="true"></span></div>';
   html+=pdfPanel();
+  if(isBooks())html+='<div class="menu-group"><button data-m="iiko">'+ic('log')+'<span class="lbl">Зачистки для iiko</span>'+ic('chev')+'</button></div>';
   if(canEdit())html+='<div class="menu-group"><button id="servicePreview">'+ic('eye')+'<span class="lbl">Меню глазами официанта</span>'+ic('chev')+'</button></div>';
   if(canEdit()){
     var trash = (state.index||[]).filter(function(c){ return c.deleted; }).length;
@@ -1717,7 +1718,7 @@ function renderCard(id){
     if(c.updatedAt) html += '<div class="edit-info">Изменено '+esc(fmtTime(c.updatedAt))+(c.updatedBy?' · '+esc(c.updatedBy):'')+'</div>';
   }
   html += '</div></div></main>';
-  if(!canEdit()) html += '<div class="wm" id="wm"></div>';
+  if(!canEdit() && !isBooks()) html += '<div class="wm" id="wm"></div>';
   root.innerHTML = html;
   if($('wm')) $('wm').style.backgroundImage = watermark();
   bindRecipe(c,rows);
@@ -2162,7 +2163,7 @@ function iikoText(items){
 function isBooks(){ return me().role==='accountant'; }
 function renderIiko(){
   var books=isBooks();
-  var html = (books ? pageHead('Зачистки для iiko', 'Выход и акты разбора') : header({back:true, title:'Выход зачисток → бухгалтеру'}))+'<main>';
+  var html = header({back:true, title:books?'Зачистки для iiko':'Выход зачисток → бухгалтеру'})+'<main>';
   if(!state.iiko){
     $('root').innerHTML = html+'<div class="loading">Загрузка…</div></main>';
     api('iikoReport').then(function(r){ state.iiko={items:r.items||[], all:r.all||[]}; render(); }).catch(function(e){ toast(e.message); });
@@ -2186,9 +2187,7 @@ function renderIiko(){
   }
   if(books){
     html += '<div class="sec-title"><span>Все зачистки</span><span>'+all.length+'</span></div><div class="used-in">'+
-      all.map(function(x){ return '<button data-open="'+esc(x.id)+'"><span>'+esc(x.name)+' <span class="iiko-was">· '+coefStr(x.yieldPct)+'% · '+coefStr(x.coef)+(x.actAt?'':' · без акта')+'</span></span><span class="chev">'+ic('chev')+'</span></button>'; }).join('')+'</div>'+
-      '<div class="menu-group" style="margin-top:22px"><button data-m="logout" class="danger">'+ic('exit')+'<span class="lbl">Выйти</span></button></div>'+
-      '<div class="app-build">Версия '+APP_BUILD+'</div>';
+      all.map(function(x){ return '<button data-open="'+esc(x.id)+'"><span>'+esc(x.name)+' <span class="iiko-was">· '+coefStr(x.yieldPct)+'% · '+coefStr(x.coef)+(x.actAt?'':' · без акта')+'</span></span><span class="chev">'+ic('chev')+'</span></button>'; }).join('')+'</div>';
   }
   $('root').innerHTML = html+'</main>';
   if($('iikoSend')) $('iikoSend').onclick=function(){
@@ -2297,8 +2296,6 @@ function render(){
   if(!auth){ renderLogin(); return; }
   if(me().role==='waiter'||(canEdit()&&route().view==='service')){renderWaiter();return;}
   if(route().view==='lab'&&canEdit()){renderLab(route().id);return;}
-  // бухгалтер: только зачистки и их акты
-  if(isBooks()){ if(route().view==='card') renderCard(route().id); else renderIiko(); return; }
   restoreIndex();
   if((state.index===null || state.stale) && !state.loading){ state.stale=false; loadIndex(); }
   var r = route();
@@ -2311,7 +2308,7 @@ function render(){
   }
   else if(r.view==='trash' && canEdit()) renderTrash();
   else if(r.view==='log' && canEdit()) renderLog();
-  else if(r.view==='iiko' && canEdit()) renderIiko();
+  else if(r.view==='iiko' && (canEdit()||isBooks())) renderIiko();
   else if(r.view==='views' && isAdmin()) renderViews();
   else if(r.view==='staff' && isAdmin()) renderStaff();
   else if(r.view==='import' && isAdmin()) renderImport();
