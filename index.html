@@ -906,7 +906,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='26.12 · смена (6)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · смена (7)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -2266,12 +2266,12 @@ function bindShiftNav(){
       shiftApi('checkTask',{date:d,taskId:v}); }
     else if(k==='un'){ var c=state.shift.checks.filter(function(x){return x.id===v;})[0]; if(!c||v==='tmp') return;
       if(c.user!==me().name&&!isAdmin()){ toast('Отметил '+c.user+' — снять может он или шеф'); return; }
-      confirmSheet('Снять отметку?', esc(c.title)+(c.note?'<br>'+esc(c.note):''), 'Снять', true, function(){ shiftApi('uncheckTask',{id:v}); }); }
+      confirmSheet('Снять отметку?', esc(c.title)+(c.note?'<br>'+esc(c.note):''), 'Снять', true, function(){ state.shift.checks=state.shift.checks.filter(function(x){return x.id!==v;}); renderShift(); shiftApi('uncheckTask',{id:v}); }); }
     else if(k==='brak') brakSheet(v);
     else if(k==='pp'){ var x=state.shift.prep.filter(function(y){return y.id===v;})[0]; if(!x) return;
       var nd=!x.done; x.done=nd; x.doneAt=nd?new Date().toISOString():''; x.doneBy=nd?me().name:''; renderShift();
       shiftApi('setPrep',{id:v,done:nd}); }
-    else if(k==='rm'){ var y=state.shift.prep.filter(function(z){return z.id===v;})[0]; if(y) confirmSheet('Убрать из плана?', esc(y.name), 'Убрать', true, function(){ shiftApi('setPrep',{id:v,remove:true}); }); }
+    else if(k==='rm'){ var y=state.shift.prep.filter(function(z){return z.id===v;})[0]; if(y) confirmSheet('Убрать из плана?', esc(y.name), 'Убрать', true, function(){ state.shift.prep=state.shift.prep.filter(function(x){return x.id!==v;}); renderShift(); shiftApi('setPrep',{id:v,remove:true}); }); }
     else if(k==='add') prepSheet();
     else if(k==='tasks'){ state.tasksEdit=null; go('#/tasks'); }
   }; });
