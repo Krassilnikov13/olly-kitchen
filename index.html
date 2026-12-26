@@ -179,16 +179,17 @@
   .seg.multi{background:none; padding:0; gap:8px;}
   .seg.multi button{background:var(--card2); border-radius:999px; padding:12px 16px;}
   .seg.multi button.sel{background:var(--ink); color:#000;}
-  .ed-row{background:var(--card); border-radius:18px; padding:12px; margin-bottom:8px;}
+  .ed-row{background:var(--card); border-radius:16px; padding:9px 10px; margin-bottom:6px;}
+  .ed-head{display:flex;gap:6px;padding:0 10px 4px;font-size:12px;color:var(--ink-soft);font-weight:500}.ed-head span{flex:1;text-align:center}.ed-head span:last-child{flex:0 0 78px;text-align:left;padding-left:8px}
   .ed-row.pfrow{box-shadow:inset 0 0 0 1px rgba(226,193,141,.3);}
-  .ed-top{display:flex; gap:6px; align-items:center; margin-bottom:8px;}
+  .ed-top{display:flex; gap:6px; align-items:center; margin-bottom:6px;}
   .ed-top .inp{min-height:44px; padding:10px 13px; font-weight:550; border-radius:14px;}
   .ed-top .pfname{flex:1; font-weight:650; color:var(--beige); font-size:16px; padding:4px 2px;}
   .ed-top .pfname small{font-weight:650; font-size:11px; background:var(--beige-soft); padding:3px 7px; border-radius:6px; margin-right:6px;}
   .ed-nums{display:flex; gap:6px; align-items:flex-end;}
   .ed-nums > div{flex:1; min-width:0;}
   .ed-nums label{display:block; font-size:12px; font-weight:500; color:var(--ink-soft); margin:0 0 5px 4px;}
-  .ed-nums .inp{min-height:44px; padding:9px; text-align:center; font-weight:650; border-radius:14px;}
+  .ed-nums .inp{min-height:42px; padding:8px; text-align:center; font-weight:650; border-radius:13px;}
   .ed-nums select.inp{text-align:left; padding:9px 26px 9px 12px; background-position:right 9px center;}
   .ed-row .note-inp{margin-top:8px; min-height:40px; padding:8px 13px; font-size:14.5px; border-radius:12px;}
   .ed-ctrl{display:flex; gap:4px; flex:0 0 auto;}
@@ -484,6 +485,8 @@
   .svcTools select{max-width:66%;color:white;font-size:16px}
   .guestEdit textarea{min-height:104px}.visibleRow{margin:18px 0;font-size:17px;min-height:44px}
   .visibleRow input{accent-color:var(--accent);width:24px;height:24px}
+  .ok-mark{color:#34c759;font-weight:800}.m-ok{color:#34c759;font-weight:650}
+  .ready-box{background:var(--card);border-radius:16px;padding:2px 16px 12px;margin:18px 0 8px}.ready-box .visibleRow{margin:8px 0 2px}.ready-box #f_ready{accent-color:#34c759}
   @media(max-width:365px){.tabbar button span{font-size:10px}.tabbar{width:calc(100% - 16px)}}
   /* Категории кухни. Текст остаётся доступен и без фото. */
   .rail .ph{appearance:none;border:none;text-align:left;font:inherit;padding:0;min-width:0;min-height:min-content}
@@ -906,7 +909,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='26.12 · смена (7)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · редактор + отметка «заполнено»';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -1174,7 +1177,7 @@ function rowHtml(c, inSearch){
   if(canEdit() && !c.ing) subHtml += (subHtml?' · ':'')+'<span class="warn">нет состава</span>';
   if(c.pending) subHtml+=(subHtml?' · ':'')+'<span class="warn">Обновлено</span>';
   if(c.deleted) subHtml += (subHtml?' · ':'')+'<span class="del">в корзине</span>';
-  return '<div class="item-row" data-open="'+esc(c.id)+'"><div class="item-main"><div class="item-name">'+esc(c.name)+'</div>'+
+  return '<div class="item-row" data-open="'+esc(c.id)+'"><div class="item-main"><div class="item-name">'+(c.ready?'<b class="ok-mark" title="Заполнено полностью">✓</b> ':'')+esc(c.name)+'</div>'+
     (subHtml?'<div class="item-sub">'+subHtml+'</div>':'')+'</div><span class="chev">'+ic('chev')+'</span></div>';
 }
 function plural(n, one, few, many){ var m10=n%10, m100=n%100; return m10===1&&m100!==11 ? one : (m10>=2&&m10<=4&&(m100<12||m100>14) ? few : many); }
@@ -1348,10 +1351,11 @@ function renderProfile(){
   var total = (state.index||[]).filter(function(c){ return !c.deleted; });
   var pf = total.filter(function(c){ return c.type==='pf'; }).length;
   var empty = total.filter(function(c){ return c.type==='dish' && !c.ing; }).length;
+  var readyN = total.filter(function(c){ return c.ready; }).length;
   var dishes = total.length-pf;
   var ready = state.index!==null;   // пока техкарты грузятся — не показываем нули
   html += '<div class="me-card"><div class="me-nums"><div><b>'+(ready?dishes:'…')+'</b><span>'+plural(dishes,'блюдо','блюда','блюд')+'</span></div><div><b>'+(ready?pf:'…')+'</b><span>ПФ</span></div></div>'+
-    '<div class="me-note">'+(!ready ? 'Загружаю техкарты…' : canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав') : 'Роль: '+esc(roleName(u.role)))+'</div>'+
+    '<div class="me-note">'+(!ready ? 'Загружаю техкарты…' : canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав')+'<br><b class="ok-mark">✓</b> Заполнено полностью: '+readyN+' из '+total.length+' карт' : 'Роль: '+esc(roleName(u.role)))+'</div>'+
     '<span class="olly-rings" aria-hidden="true"></span></div>';
   html+=pdfPanel();
   if(isBooks())html+='<div class="menu-group"><button data-m="iiko">'+ic('log')+'<span class="lbl">Зачистки для iiko</span>'+ic('chev')+'</button></div>';
@@ -1699,6 +1703,7 @@ function renderCard(id){
   if(c.section) meta.push('<span class="m-sec">'+esc(c.section)+'</span>');
   if(c.type==='dish' && c.halls) c.halls.split(',').forEach(function(h){ meta.push('<span class="meta-hall" title="'+esc(h)+'">'+hallLabel(h,h)+'</span>'); });
   if(c.deleted) meta.push('<span class="m-del">В корзине</span>');
+  if(c.ready) meta.push('<span class="m-ok">✓ Заполнено</span>');
   html += '<div class="meta-line">'+meta.join('<i>·</i>')+'</div>';
   var photoBtn = canEdit() ? (c.photoId?'':'<div class="photo-actions"><button class="btn ghost small" data-act="photo">'+ic('camera')+'Добавить фото</button></div>')+
       '<input type="file" accept="image/*" id="photoInput" style="display:none">' : '';
@@ -1879,13 +1884,27 @@ function uploadPhoto(cardId, file){
 /* ---------- РЕДАКТОР ---------- */
 var rowSeq = 0;
 // state.edit.key: 'new' или 'e:ID' — к какому экрану относится черновик
+function editMissing(e){
+  var m=[];
+  if(!e.rows.length) m.push('состав');
+  else if(e.rows.some(function(r){ return r.net===''||r.net==null; })) m.push('граммовки');
+  if(!String(e.tech||'').trim()) m.push('технология');
+  if(e.type==='pf'){ if(e.yield===''||e.yield==null) m.push('выход'); }
+  else{
+    if(!e.photoId) m.push('фото');
+    if(!String(e.serveTime||'').trim()) m.push('время отдачи');
+    if(!String(e.allergens||'').trim()) m.push('аллергены');
+    if(!e.hideService){ if(!String(e.guestIngredients||'').trim()) m.push('состав для гостя'); if(!String(e.pitch||'').trim()) m.push('как рассказать гостю'); }
+  }
+  return m;
+}
 function editFromCard(data, copy){
   var c = data.card;
   return {
     key: copy ? 'new' : 'e:'+c.id,
     id: copy ? null : c.id, type:c.type, name: copy ? c.name+' (копия)' : c.name, section:c.section, menuSection:c.menuSection,
     special:c.special,hideService:copy||c.hideService,guestIngredients:c.guestIngredients,pitch:c.pitch,
-    allergens:c.allergens||'', serveTime:c.serveTime||'', prep: c.prep || (c.clean?'clean':''),
+    allergens:c.allergens||'', serveTime:c.serveTime||'', prep: c.prep || (c.clean?'clean':''), ready: copy?false:!!c.ready, photoId: copy?'':c.photoId,
     halls: c.halls ? c.halls.split(',') : [], yield: c.yield, yieldUnit: c.yieldUnit||'г', tech: c.tech,
     rows: data.rows.map(function(r){ return {k:++rowSeq, refCardId:r.refCardId, name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })
   };
@@ -1912,6 +1931,12 @@ function renderEdit(id){
   var html = header({back:true, title: e.id ? 'Редактирование' : 'Новая техкарта'});
   html += '<main>';
   html += '<div class="field"><label>Название</label><input type="text" id="f_name" value="'+esc(e.name)+'" placeholder="Например, Соус демиглас"></div>';
+  // состав
+  html += '<div class="sec-title"><span>Состав</span><span>'+e.rows.length+' поз.</span></div>'+(e.rows.length?'<div class="ed-head"><span>Брутто</span><span>Нетто</span><span>Ед.</span></div>':'')+'<div id="edRows">';
+  e.rows.forEach(function(r, i){ html += edRowHtml(r, i, e.rows.length); });
+  html += '</div>';
+  html += '<div class="add-row"><button class="btn ghost" data-act="addIng">'+ic('plus')+'Продукт</button><button class="btn pfb" data-act="addPf">'+ic('plus')+'Полуфабрикат</button></div>';
+  html += '<div class="sec-title"><span>Назначение</span></div>';
   html += '<div class="field"><label>Что это</label><div class="seg">'+
     '<button class="'+(e.type==='dish'?'sel':'')+'" data-type="dish">Блюдо</button><button class="'+(e.type==='pf'?'sel':'')+'" data-type="pf">Полуфабрикат</button></div></div>';
   html += '<div class="field"><label>Цех</label><div class="seg">'+
@@ -1933,16 +1958,15 @@ function renderEdit(id){
     '<div class="field"><label>Аллергены</label><input type="text" id="f_allerg" value="'+esc(e.allergens||'')+'" placeholder="Например, глютен, молоко, орехи"></div>';
   else html += '<div class="field"><label>Выход</label><div class="two"><input type="text" inputmode="decimal" id="f_yield" value="'+esc(e.yield===''?'':String(e.yield).replace('.',','))+'" placeholder="0">'+
     '<select class="narrow" id="f_yu">'+Core.UNITS.map(function(u){ return '<option'+(e.yieldUnit===u?' selected':'')+'>'+u+'</option>'; }).join('')+'</select></div></div>';
-  // состав
-  html += '<div class="sec-title"><span>Состав</span><span>'+e.rows.length+' поз.</span></div><div id="edRows">';
-  e.rows.forEach(function(r, i){ html += edRowHtml(r, i, e.rows.length); });
-  html += '</div>';
-  html += '<div class="add-row"><button class="btn ghost" data-act="addIng">'+ic('plus')+'Продукт</button><button class="btn pfb" data-act="addPf">'+ic('plus')+'Полуфабрикат</button></div>';
   html += '<div class="field" style="margin-top:16px"><label>Технология приготовления</label><textarea id="f_tech" placeholder="1. …&#10;2. …">'+esc(e.tech)+'</textarea></div>';
   if(e.type==='dish')html+='<div class="sec-title">Для официантов</div><div class="guestEdit">'+
     '<label class="visibleRow">Показывать в зале<input type="checkbox" id="showGuest" '+(e.hideService?'':'checked')+'></label>'+
     '<div class="field"><label for="guestIngredients">Состав для гостя</label><textarea id="guestIngredients" placeholder="Основные ингредиенты без граммовок">'+esc(e.guestIngredients||'')+'</textarea></div>'+
     '<div class="field"><label for="pitch">Как рассказать гостю</label><textarea id="pitch" placeholder="Вкус, текстура, особенности подачи">'+esc(e.pitch||'')+'</textarea></div></div>';
+  // отметка «заполнено полностью» + что ещё не заполнено
+  var miss=editMissing(e);
+  html += '<div class="ready-box"><label class="visibleRow">'+'<span><b class="ok-mark">✓</b> Техкарта заполнена полностью</span><input type="checkbox" id="f_ready" '+(e.ready?'checked':'')+'></label>'+
+    (miss.length?'<div class="field-hint">Не заполнено: '+esc(miss.join(', '))+'</div>':'<div class="field-hint">Всё основное заполнено</div>')+'</div>';
   html += '<div class="save-bar"><button class="btn ghost" data-act="cancelEdit">Отмена</button><button class="btn primary" data-act="saveEdit" id="saveBtn">Сохранить</button></div>';
   html += '</main>';
   root.innerHTML = html;
@@ -1953,10 +1977,11 @@ function edRowHtml(r, i, n){
   if(r.refCardId) h += '<div class="pfname"><small>ПФ</small> '+esc(r.name)+'</div>';
   else h += '<div style="flex:1;position:relative"><input class="inp" type="text" data-f="name" value="'+esc(r.name)+'" placeholder="Продукт" autocomplete="off"><div class="ac" data-ac></div></div>';
   h += '<div class="ed-ctrl"><button class="ibtn" data-mv="-1" '+(i===0?'disabled':'')+' aria-label="Выше">↑</button><button class="ibtn" data-mv="1" '+(i===n-1?'disabled':'')+' aria-label="Ниже">↓</button><button class="ibtn x" data-rm aria-label="Убрать">×</button></div></div>';
-  h += '<div class="ed-nums"><div><label>Брутто</label><input class="inp" type="text" inputmode="decimal" data-f="gross" value="'+esc(r.gross===''?'':String(r.gross).replace('.',','))+'"></div>'+
-    '<div><label>Нетто</label><input class="inp" type="text" inputmode="decimal" data-f="net" value="'+esc(r.net===''?'':String(r.net).replace('.',','))+'"></div>'+
-    '<div style="flex:0 0 78px"><label>Ед.</label><select class="inp" data-f="unit">'+Core.UNITS.map(function(u){ return '<option'+(r.unit===u?' selected':'')+'>'+u+'</option>'; }).join('')+'</select></div></div>';
-  h += '<input class="inp note-inp" type="text" data-f="note" value="'+esc(r.note||'')+'" placeholder="Примечание (необязательно)">';
+  h += '<div class="ed-nums"><div><input class="inp" type="text" inputmode="decimal" data-f="gross" aria-label="Брутто" placeholder="брутто" value="'+esc(r.gross===''?'':String(r.gross).replace('.',','))+'"></div>'+
+    '<div><input class="inp" type="text" inputmode="decimal" data-f="net" aria-label="Нетто" placeholder="нетто" value="'+esc(r.net===''?'':String(r.net).replace('.',','))+'"></div>'+
+    '<div style="flex:0 0 78px"><select class="inp" data-f="unit" aria-label="Единица">'+Core.UNITS.map(function(u){ return '<option'+(r.unit===u?' selected':'')+'>'+u+'</option>'; }).join('')+'</select></div></div>';
+  // примечание показываем, только если оно уже есть (например, «стебли»)
+  if(r.note) h += '<input class="inp note-inp" type="text" data-f="note" value="'+esc(r.note)+'" placeholder="Примечание">';
   return h + '</div>';
 }
 function rowByK(k){ return state.edit.rows.filter(function(r){ return r.k===k; })[0]; }
@@ -1977,6 +2002,7 @@ function bindEditInputs(){
     ['pitch','guestIngredients'].forEach(function(k){$(k).oninput=function(){e[k]=this.value;dirty();};});
   }
   $('f_tech').oninput = function(){ e.tech=this.value; dirty(); };
+  if($('f_ready')) $('f_ready').onchange = function(){ e.ready=this.checked; dirty(); };
   document.querySelectorAll('#edRows .ed-row').forEach(function(el){
     var r = rowByK(Number(el.getAttribute('data-k')));
     el.querySelectorAll('[data-f]').forEach(function(inp){
@@ -2014,7 +2040,7 @@ function saveEdit(){
   if(!e.name.trim()){ toast('Впиши название'); $('f_name').focus(); return; }
   if(e.type==='dish' && !e.halls.length){ toast('Отметь хотя бы один зал'); return; }
   var btn=$('saveBtn'); btn.disabled=true; btn.textContent='Сохраняю…';
-  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech,allergens:e.allergens||'',serveTime:e.serveTime||'',prep:e.type==='pf'?(e.prep==='clean'?'clean':'pf'):'',special:!!e.special,hideService:!!e.hideService,guestIngredients:e.guestIngredients||"",pitch:e.pitch||""},
+  var payload = {card:{id:e.id||'', type:e.type, name:e.name, section:e.section, menuSection:e.menuSection, halls:e.halls.join(','), yield:e.yield, yieldUnit:e.yieldUnit, tech:e.tech,allergens:e.allergens||'',serveTime:e.serveTime||'',ready:!!e.ready,prep:e.type==='pf'?(e.prep==='clean'?'clean':'pf'):'',special:!!e.special,hideService:!!e.hideService,guestIngredients:e.guestIngredients||"",pitch:e.pitch||""},
     rows: e.rows.map(function(r){ return {refCardId:r.refCardId||'', name:r.name, unit:r.unit, gross:r.gross, net:r.net, note:r.note}; })};
   api('saveCard', payload).then(function(r){
     toast('Сохранено');

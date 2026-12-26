@@ -11,7 +11,7 @@ var Core = (function () {
   var TABLES = {
     users: ['name', 'pin', 'role', 'active'],
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
-            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime','prep'],
+            'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime','prep','ready'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
     log: ['time', 'user', 'cardId', 'cardName', 'action', 'details'],
     acks: ['time','user','cardId','cardName','revision','changedAt'],
@@ -511,7 +511,7 @@ var Core = (function () {
       return {
         id: c.id, type: c.type === 'pf' ? 'pf' : 'dish', name: str(c.name), section: str(c.section),
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
-        special:c.special==='да', clean: isClean(c, rowsBy[c.id] || []), pending: needsAck(user,c,receipts), photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
+        special:c.special==='да', ready: edit && c.ready==='да', clean: isClean(c, rowsBy[c.id] || []), pending: needsAck(user,c,receipts), photoId: str(c.photoId), deleted: c.deleted ? 1 : 0, ing: (ing[c.id] || []).join(' · ')
       };
     });
     var res = { cards: cards, me: me, canEdit: edit, menuOrder: MENU_ORDER };
@@ -566,7 +566,7 @@ var Core = (function () {
         menuSection: str(c.menuSection), halls: str(c.halls), yield: num(c.yield), yieldUnit: str(c.yieldUnit) || 'г',
         special:c.special==='да',hideService:edit && c.hideService==='да',
         guestIngredients:edit?str(c.guestIngredients):'',pitch:edit?str(c.pitch):'',
-        allergens:str(c.allergens),serveTime:str(c.serveTime),prep:str(c.prep),clean:clean,
+        allergens:str(c.allergens),serveTime:str(c.serveTime),prep:str(c.prep),clean:clean,ready:edit && c.ready==='да',
         tech: c.tech == null ? '' : String(c.tech), photoId: str(c.photoId), iikoCode: str(c.iikoCode),
         deleted: str(c.deleted), updatedAt: str(c.updatedAt), updatedBy: str(c.updatedBy), pending: needsAck(user,c,readings(db,user)), revision: str(c.revision), changedAt: str(c.changedAt)
       },
@@ -660,6 +660,9 @@ var Core = (function () {
       var v=inC[k]===undefined ? (old && old[k]) : inC[k];
       c[k]=type==='dish' ? str(v).slice(0, k==='serveTime'?20:300) : '';
     });
+    // «заполнено полностью» — отметка шефа
+    var readyIn = inC.ready === undefined ? (old && old.ready) : inC.ready;
+    c.ready = readyIn === true || readyIn === 'да' ? 'да' : '';
     var prepIn = inC.prep === undefined ? (old && old.prep) : inC.prep;
     c.prep = type === 'pf' && (prepIn === 'clean' || prepIn === 'pf') ? prepIn : '';
     ['special','hideService','pitch','guestIngredients'].forEach(function(k){
@@ -829,6 +832,7 @@ var Core = (function () {
       c.allergens = x.type === 'dish' && ex ? str(ex.allergens) : '';
       c.serveTime = x.type === 'dish' && ex ? str(ex.serveTime) : '';
       c.prep = x.type !== 'pf' ? '' : (ic.prep === 'clean' || ic.prep === 'pf') ? ic.prep : (ex ? str(ex.prep) : '');
+      c.ready = ex ? str(ex.ready) : '';
       // версия для «Ознакомился»: меняется, только если у карты уже был состав и он поменялся
       var changed = ex && (oldRowsOf[ex.id] || []).length > 0 && signature(ex, oldRowsOf[ex.id] || []) !== signature(c, newRowsOf[x.id] || []);
       c.revision = changed ? newId('rev') : (ex ? str(ex.revision) : '');
