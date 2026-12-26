@@ -486,6 +486,8 @@
   .guestEdit textarea{min-height:104px}.visibleRow{margin:18px 0;font-size:17px;min-height:44px}
   .visibleRow input{accent-color:var(--accent);width:24px;height:24px}
   .ok-mark{color:#34c759;font-weight:800}
+  .lbl-row{display:flex!important;justify-content:space-between;align-items:center}.mini-link{background:none;border:none;color:var(--accent);font:inherit;font-size:13px;font-weight:600;padding:2px 0;cursor:pointer}
+  .gf-list{max-height:48vh;overflow:auto;margin:10px 0}.gf{padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)}.gf b{display:block;font-size:14.5px}.gf span{font-size:13.5px;color:var(--ink-soft)}
   .rdy{position:absolute;top:12px;right:12px;z-index:3;width:30px;height:30px;border-radius:50%;background:rgba(20,20,20,.5);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1.5px rgba(52,199,89,.9);display:flex;align-items:center;justify-content:center}
   .rdy svg{width:17px;height:17px;fill:none;stroke:#34c759;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
   .dish-image .rdy{top:6px;right:6px;width:22px;height:22px}.dish-image .rdy svg{width:13px;height:13px}
@@ -851,7 +853,7 @@ var Demo = (function(){
         return dr;
       case 'applyAct': return Core.applyAct(db, user, p);
       case 'iikoReport': return Core.iikoReport(db, user);
-      case 'getShift': case 'checkTask': case 'uncheckTask': case 'saveTasks': case 'addPrep': case 'setPrep': return Core[action](db, user, p);
+      case 'getShift': case 'checkTask': case 'uncheckTask': case 'saveTasks': case 'addPrep': case 'setPrep': case 'fillGuest': return Core[action](db, user, p);
       case 'getTasks': return user && user.role==='admin' ? {tasks:Core.tasksAll(db)} : {error:'forbidden',message:'Нет доступа'};
       case 'iikoMark': return Core.iikoMark(db, user, p);
     }
@@ -913,7 +915,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='26.12 · галочка на плитках';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · составы для официантов';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -1371,6 +1373,7 @@ function renderProfile(){
       '<button data-m="new">'+ic('plus')+'<span class="lbl">Новая техкарта</span>'+ic('chev')+'</button>'+
       '<button data-m="log">'+ic('log')+'<span class="lbl">Журнал правок</span>'+ic('chev')+'</button>'+
       '<button data-m="iiko">'+ic('log')+'<span class="lbl">Выход зачисток → бухгалтеру</span>'+ic('chev')+'</button>'+
+      (isAdmin()?'<button data-m="guest">'+ic('team')+'<span class="lbl">Составы для официантов из техкарт</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="staff">'+ic('team')+'<span class="lbl">Сотрудники</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="import">'+ic('reset')+'<span class="lbl">Импорт техкарт</span>'+ic('chev')+'</button>':'')+
       (isAdmin()?'<button data-m="views">'+ic('eye')+'<span class="lbl">Кто что смотрел</span>'+ic('chev')+'</button>':'')+
@@ -1965,7 +1968,7 @@ function renderEdit(id){
   html += '<div class="field" style="margin-top:16px"><label>Технология приготовления</label><textarea id="f_tech" placeholder="1. …&#10;2. …">'+esc(e.tech)+'</textarea></div>';
   if(e.type==='dish')html+='<div class="sec-title">Для официантов</div><div class="guestEdit">'+
     '<label class="visibleRow">Показывать в зале<input type="checkbox" id="showGuest" '+(e.hideService?'':'checked')+'></label>'+
-    '<div class="field"><label for="guestIngredients">Состав для гостя</label><textarea id="guestIngredients" placeholder="Основные ингредиенты без граммовок">'+esc(e.guestIngredients||'')+'</textarea></div>'+
+    '<div class="field"><label for="guestIngredients" class="lbl-row">Состав для гостя<button type="button" class="mini-link" id="guestFromRows">Из состава техкарты</button></label><textarea id="guestIngredients" placeholder="Основные ингредиенты без граммовок">'+esc(e.guestIngredients||'')+'</textarea></div>'+
     '<div class="field"><label for="pitch">Как рассказать гостю</label><textarea id="pitch" placeholder="Вкус, текстура, особенности подачи">'+esc(e.pitch||'')+'</textarea></div></div>';
   // отметка «заполнено полностью» + что ещё не заполнено
   var miss=editMissing(e);
@@ -2004,6 +2007,9 @@ function bindEditInputs(){
     };});
     $('showGuest').onchange=function(){e.hideService=!this.checked;dirty();};
     ['pitch','guestIngredients'].forEach(function(k){$(k).oninput=function(){e[k]=this.value;dirty();};});
+    $('guestFromRows').onclick=function(){ var g=Core.guestFromRows(e.rows); if(!g){ toast('Сначала заполни состав'); return; }
+      if(e.guestIngredients&&e.guestIngredients.trim()&&e.guestIngredients!==g&&!confirm('Заменить то, что уже написано?')) return;
+      e.guestIngredients=g; $('guestIngredients').value=g; dirty(); };
   }
   $('f_tech').oninput = function(){ e.tech=this.value; dirty(); };
   if($('f_ready')) $('f_ready').onchange = function(){ e.ready=this.checked; dirty(); };
@@ -2065,6 +2071,21 @@ function sheet(html, onBind){
   ov.onkeydown=function(e){ if(e.key==='Escape')closeSheet(); };
   if(onBind) onBind(ov);
   return ov;
+}
+function guestFillSheet(){
+  toast('Собираю составы…');
+  api('fillGuest',{preview:true}).then(function(r){
+    var it=r.items||[];
+    if(!it.length){ toast('Во всех блюдах с составом «Состав для гостя» уже заполнен'); return; }
+    sheet('<h2>Составы для официантов</h2><div class="sub2">Заполню «Состав для гостя» в '+it.length+' '+plural(it.length,'блюде','блюдах','блюдах')+', где он пустой. Без граммовок, «пф» и соли/воды. Где уже написано — не трогаю. Потом можно поправить в каждой карте.</div>'+
+      '<div class="gf-list">'+it.map(function(x){ return '<div class="gf"><b>'+esc(x.name)+'</b><span>'+esc(x.text)+'</span></div>'; }).join('')+'</div>'+
+      '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" data-ok>Вписать</button></div>', function(ov){
+      ov.querySelector('[data-x]').onclick=closeSheet;
+      ov.querySelector('[data-ok]').onclick=function(){ this.disabled=true; this.textContent='Вписываю…';
+        api('fillGuest',{}).then(function(r2){ closeSheet(); toast('Вписано: '+(r2.items||[]).length); state.edit=null; state.cards={}; })
+        .catch(function(e){ closeSheet(); toast(e&&e.message||'Не получилось'); }); };
+    });
+  }).catch(function(e){ toast(e&&e.message||'Не получилось'); });
 }
 function closeSheet(){ var ov=$('ov'); if(ov&&ov.dispose)ov.dispose(); if(ov) ov.remove(); }
 function confirmSheet(title, text, okLabel, danger, onOk){
@@ -2181,6 +2202,7 @@ function profileAction(m){
   else if(m==='trash') go('#/trash');
   else if(m==='log'){ state.log=null; go('#/log'); }
   else if(m==='iiko'){ state.iiko=null; go('#/iiko'); }
+  else if(m==='guest') guestFillSheet();
   else if(m==='views'){ state.views=null; go('#/views'); }
   else if(m==='staff'){ state.staff=null; go('#/staff'); }
   else if(m==='import'){ imp={data:null, file:'', preview:null, busy:false, done:null, error:''}; go('#/import'); }

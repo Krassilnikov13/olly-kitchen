@@ -467,6 +467,50 @@ var Core = (function () {
     });
     return out;
   }
+  // ---------- состав для официантов из техкарты (без граммовок) ----------
+  var GUEST_SKIP = /^(соль|вода|лёд|лед|перец ч[её]рный|масло растительное|масло для фритюра|фритюр)/;
+  function guestName_(n) {
+    n = str(n).replace(/\([^)]*\)/g, ' ')
+      .replace(/(^|\s)(п\/ф|пф|ПФ|п\.ф\.?)(?=\s|$|[.,])/gi, ' ')
+      .replace(/\b(кухня|бар|стафф|заготовка)\b/gi, ' ')
+      .replace(/(^|\s)(кухня|бар|стафф|заготовка)(?=\s|$)/gi, ' ')
+      .replace(/в\s*ассорт\.?(имент[еа]?)?/gi, ' ')
+      .replace(/[\s.,;:–—-]+$/g, '').replace(/^[\s.,;:–—-]+/, '').replace(/\s+/g, ' ').trim();
+    if (!n) return '';
+    return /^[А-ЯЁA-Z]{2,}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1);
+  }
+  function guestFromRows(rows) {
+    var seen = {}, out = [];
+    (rows || []).forEach(function (r) {
+      var n = guestName_(r.name);
+      if (!n || GUEST_SKIP.test(n.toLowerCase()) || seen[n.toLowerCase()]) return;
+      seen[n.toLowerCase()] = 1; out.push(n);
+    });
+    if (!out.length) return '';
+    var s = out.join(', ');
+    return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+  }
+  // заполнить «Состав для гостя» во всех блюдах, где он пустой. preview:true — только показать
+  function fillGuest(db, user, p) {
+    if (!user || user.role !== 'admin') return fail('forbidden', 'Только шеф');
+    p = p || {};
+    var cards = db.get('cards'), rows = db.get('rows'), by = {};
+    rows.forEach(function (r) { (by[r.cardId] = by[r.cardId] || []).push(r); });
+    var items = [];
+    cards.forEach(function (c) {
+      if (c.type !== 'dish' || str(c.deleted) || str(c.guestIngredients).trim()) return;
+      var rr = (by[c.id] || []).sort(function (a, b) { return num(a.pos) - num(b.pos); });
+      var g = guestFromRows(rr);
+      if (!g) return;
+      items.push({ id: c.id, name: str(c.name), text: g });
+      if (!p.preview) c.guestIngredients = g;
+    });
+    if (!p.preview && items.length) {
+      db.set('cards', cards);
+      db.add('log', { time: nowIso(), user: user.name, cardId: '', cardName: 'Составы для официантов', action: 'Заполнено из техкарт', details: items.length + ' блюд' });
+    }
+    return { ok: true, items: items };
+  }
   function canBooks(u) { return canEdit(u) || (!!u && u.role === 'accountant'); }
   function iikoReport(db, user) {
     if (!canBooks(user)) return fail('forbidden', 'Нет доступа');
@@ -906,7 +950,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, addPrep: addPrep, setPrep: setPrep, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, fillGuest: fillGuest, guestFromRows: guestFromRows, addPrep: addPrep, setPrep: setPrep, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };
