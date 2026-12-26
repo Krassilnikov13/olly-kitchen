@@ -110,6 +110,7 @@ function sheetDb_() {
   function out(v) {
     if (v === undefined || v === null) return '';
     if (typeof v === 'string' && /^[=+]/.test(v)) return "'" + v; // не даём тексту стать формулой
+    if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) return "'" + v; // и дате — датой (смена: колонка date)
     return v;
   }
   return {

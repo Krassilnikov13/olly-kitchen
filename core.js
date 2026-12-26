@@ -356,6 +356,12 @@ var Core = (function () {
   ];
   function onShift(u) { return !!u && (u.role === 'admin' || u.role === 'sous' || u.role === 'cook'); }
   function day_(v) { v = str(v); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
+  // дата из таблицы: Google Sheets мог превратить «2026-12-26» в дату (её читаем как ISO в UTC, полночь Алматы = 19:00 вчера)
+  function dk_(v) {
+    v = str(v);
+    if (/^\d{4}-\d{2}-\d{2}T/.test(v)) { var t = Date.parse(v); if (!isNaN(t)) return new Date(t + 12 * 3600000).toISOString().slice(0, 10); }
+    return v.slice(0, 10);
+  }
   function tasks_(db) {
     var t = db.get('tasks');
     return (t.length ? t : DEFAULT_TASKS).map(function (x) {
@@ -366,13 +372,13 @@ var Core = (function () {
     if (!onShift(user)) return fail('forbidden', 'Нет доступа');
     var d = day_(p && p.date); if (!d) return fail('bad', 'Нет даты');
     var edit = canEdit(user);
-    var prep = db.get('prep').filter(function (x) { return str(x.date) === d && (edit || str(x.user) === user.name); }).map(function (x) {
+    var prep = db.get('prep').filter(function (x) { return dk_(x.date) === d && (edit || str(x.user) === user.name); }).map(function (x) {
       return { id: str(x.id), user: str(x.user), cardId: str(x.cardId), name: str(x.name), qty: num(x.qty), unit: str(x.unit), done: isActive(x.done) && str(x.done) !== '', doneAt: str(x.doneAt), doneBy: str(x.doneBy) };
     });
     var res = { date: d, prep: prep };
     if (edit) {
       res.tasks = tasks_(db).filter(function (t) { return t.active; });
-      res.checks = db.get('checks').filter(function (x) { return str(x.date) === d; }).map(function (x) {
+      res.checks = db.get('checks').filter(function (x) { return dk_(x.date) === d; }).map(function (x) {
         return { id: str(x.id), taskId: str(x.taskId), title: str(x.title), user: str(x.user), time: str(x.time), note: str(x.note), ok: str(x.ok) };
       }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
     }
@@ -386,7 +392,7 @@ var Core = (function () {
     if (!t) return fail('not_found', 'Пункт не найден');
     var note = str(p.note).slice(0, 300);
     if (t.kind === 'brak' && !note) return fail('bad', 'Напиши, что проверил');
-    if (t.kind === 'check' && db.get('checks').some(function (x) { return str(x.date) === d && str(x.taskId) === t.id; })) return fail('dup', 'Уже отмечено');
+    if (t.kind === 'check' && db.get('checks').some(function (x) { return dk_(x.date) === d && str(x.taskId) === t.id; })) return fail('dup', 'Уже отмечено');
     var c = { id: newId('k'), date: d, taskId: t.id, title: t.title, user: user.name, time: nowIso(), note: note, ok: t.kind === 'brak' ? (p.ok === false || p.ok === 'нет' ? 'нет' : 'да') : '' };
     db.add('checks', c);
     return { ok: true, id: c.id };
