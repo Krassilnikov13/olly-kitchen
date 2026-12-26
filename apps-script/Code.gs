@@ -73,6 +73,9 @@ function handleApi_(action, payload, token) {
       else if (action === 'deleteAct') { result = withLock_(function () { return Core.deleteAct(db, user, payload); }); if (result && result.oldPhotoId) trash_(String(result.oldPhotoId).split(',')); }
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'iikoReport') result = Core.iikoReport(db, user);
+      else if (action === 'getShift') result = Core.getShift(db, user, payload);
+      else if (action === 'getTasks') result = user && user.role === 'admin' ? { tasks: Core.tasksAll(db) } : { error: 'forbidden', message: 'Нет доступа' };
+      else if (action === 'checkTask' || action === 'uncheckTask' || action === 'saveTasks' || action === 'addPrep' || action === 'setPrep') result = withLock_(function () { return Core[action](db, user, payload); });
       else if (action === 'iikoMark') result = withLock_(function () { return Core.iikoMark(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
@@ -317,9 +320,12 @@ var Core = (function () {
     acks: ['time','user','cardId','cardName','revision','changedAt'],
     acts: ['id','time','user','cardId','cardName','product','unit','gross','net','waste','note','photoId'],
     views: ['time', 'user', 'cardId', 'cardName'],
-    iiko: ['time', 'user', 'cardId', 'cardName', 'coef', 'yieldPct']
+    iiko: ['time', 'user', 'cardId', 'cardName', 'coef', 'yieldPct'],
+    tasks: ['id', 'pos', 'title', 'time', 'kind', 'active'],
+    checks: ['id', 'date', 'taskId', 'title', 'user', 'time', 'note', 'ok'],
+    prep: ['id', 'date', 'user', 'cardId', 'name', 'qty', 'unit', 'done', 'doneAt', 'doneBy']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko', tasks: 'Чек-лист пункты', checks: 'Чек-лист отметки', prep: 'План заготовок' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -641,6 +647,100 @@ var Core = (function () {
     var a = db.get('acts').filter(function (x) { return x.id === str(p.id); })[0];
     if (!a) return fail('not_found', 'Акт не найден');
     return actToCard_(db, user, a);
+  }
+
+  // ---------- смена: чек-лист су-шефа (один на смену) и план заготовок повара (сам себе) ----------
+  var DEFAULT_TASKS = [
+    { id: 't1', pos: 1, title: 'Открытие кухни', time: '', kind: 'check', active: 'да' },
+    { id: 't2', pos: 2, title: 'Провести пятиминутку', time: '', kind: 'check', active: 'да' },
+    { id: 't3', pos: 3, title: 'Закуп составить и отправить', time: '', kind: 'check', active: 'да' },
+    { id: 't4', pos: 4, title: 'Проверка холодильников у поваров', time: '', kind: 'check', active: 'да' },
+    { id: 't5', pos: 5, title: 'Бракераж: выборочно ПФ, мясо, курица, бульон, соусы', time: '', kind: 'brak', active: 'да' }
+  ];
+  function onShift(u) { return !!u && (u.role === 'admin' || u.role === 'sous' || u.role === 'cook'); }
+  function day_(v) { v = str(v); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ''; }
+  function tasks_(db) {
+    var t = db.get('tasks');
+    return (t.length ? t : DEFAULT_TASKS).map(function (x) {
+      return { id: str(x.id), pos: num(x.pos) || 0, title: str(x.title), time: str(x.time), kind: str(x.kind) === 'brak' ? 'brak' : 'check', active: isActive(x.active) };
+    }).sort(function (a, b) { return a.pos - b.pos; });
+  }
+  function getShift(db, user, p) {
+    if (!onShift(user)) return fail('forbidden', 'Нет доступа');
+    var d = day_(p && p.date); if (!d) return fail('bad', 'Нет даты');
+    var edit = canEdit(user);
+    var prep = db.get('prep').filter(function (x) { return str(x.date) === d && (edit || str(x.user) === user.name); }).map(function (x) {
+      return { id: str(x.id), user: str(x.user), cardId: str(x.cardId), name: str(x.name), qty: num(x.qty), unit: str(x.unit), done: isActive(x.done) && str(x.done) !== '', doneAt: str(x.doneAt), doneBy: str(x.doneBy) };
+    });
+    var res = { date: d, prep: prep };
+    if (edit) {
+      res.tasks = tasks_(db).filter(function (t) { return t.active; });
+      res.checks = db.get('checks').filter(function (x) { return str(x.date) === d; }).map(function (x) {
+        return { id: str(x.id), taskId: str(x.taskId), title: str(x.title), user: str(x.user), time: str(x.time), note: str(x.note), ok: str(x.ok) };
+      }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    }
+    return res;
+  }
+  function checkTask(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'Чек-лист отмечают шеф и су-шефы');
+    p = p || {};
+    var d = day_(p.date); if (!d) return fail('bad', 'Нет даты');
+    var t = tasks_(db).filter(function (x) { return x.id === str(p.taskId); })[0];
+    if (!t) return fail('not_found', 'Пункт не найден');
+    var note = str(p.note).slice(0, 300);
+    if (t.kind === 'brak' && !note) return fail('bad', 'Напиши, что проверил');
+    if (t.kind === 'check' && db.get('checks').some(function (x) { return str(x.date) === d && str(x.taskId) === t.id; })) return fail('dup', 'Уже отмечено');
+    var c = { id: newId('k'), date: d, taskId: t.id, title: t.title, user: user.name, time: nowIso(), note: note, ok: t.kind === 'brak' ? (p.ok === false || p.ok === 'нет' ? 'нет' : 'да') : '' };
+    db.add('checks', c);
+    return { ok: true, id: c.id };
+  }
+  function uncheckTask(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'Нет доступа');
+    var all = db.get('checks'), c = all.filter(function (x) { return str(x.id) === str(p && p.id); })[0];
+    if (!c) return fail('not_found', 'Отметка не найдена');
+    if (str(c.user) !== user.name && user.role !== 'admin') return fail('forbidden', 'Снять может тот, кто отметил, или шеф');
+    db.set('checks', all.filter(function (x) { return x !== c; }));
+    return { ok: true };
+  }
+  function saveTasks(db, user, p) {
+    if (!user || user.role !== 'admin') return fail('forbidden', 'Пункты чек-листа меняет шеф');
+    var list = (p && p.tasks) || [], out = [], seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i] || {}, title = str(t.title).slice(0, 150);
+      if (!title) continue;
+      var id = str(t.id) && !seen[str(t.id)] ? str(t.id) : newId('t');
+      seen[id] = true;
+      out.push({ id: id, pos: out.length + 1, title: title, time: str(t.time).slice(0, 20), kind: t.kind === 'brak' ? 'brak' : 'check', active: 'да' });
+    }
+    if (!out.length) return fail('bad', 'Нужен хотя бы один пункт');
+    db.set('tasks', out);
+    db.add('log', { time: nowIso(), user: user.name, cardId: '', cardName: 'Чек-лист су-шефа', action: 'Пункты изменены', details: out.map(function (x) { return x.title + (x.time ? ' (' + x.time + ')' : ''); }).join('; ') });
+    return { ok: true };
+  }
+  function addPrep(db, user, p) {
+    if (!onShift(user)) return fail('forbidden', 'Нет доступа');
+    p = p || {};
+    var d = day_(p.date); if (!d) return fail('bad', 'Нет даты');
+    var name = str(p.name).slice(0, 150), cid = str(p.cardId);
+    if (cid) { var c = db.get('cards').filter(function (x) { return x.id === cid && !x.deleted; })[0]; if (c) name = str(c.name); else cid = ''; }
+    if (!name) return fail('bad', 'Что заготовить?');
+    var it = { id: newId('p'), date: d, user: user.name, cardId: cid, name: name, qty: num(p.qty), unit: UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : (num(p.qty) !== '' ? 'г' : ''), done: '', doneAt: '', doneBy: '' };
+    db.add('prep', it);
+    return { ok: true, id: it.id };
+  }
+  function setPrep(db, user, p) {
+    if (!onShift(user)) return fail('forbidden', 'Нет доступа');
+    var all = db.get('prep'), it = all.filter(function (x) { return str(x.id) === str(p && p.id); })[0];
+    if (!it) return fail('not_found', 'Пункт не найден');
+    if (str(it.user) !== user.name && !canEdit(user)) return fail('forbidden', 'Это не твой план');
+    if (p.remove) {
+      if (str(it.done) && !canEdit(user)) return fail('bad', 'Выполненное удалить может только су-шеф');
+      db.set('prep', all.filter(function (x) { return x !== it; }));
+      return { ok: true };
+    }
+    it.done = p.done ? 'да' : ''; it.doneAt = p.done ? nowIso() : ''; it.doneBy = p.done ? user.name : '';
+    db.set('prep', all);
+    return { ok: true };
   }
 
   // ---------- для бухгалтера: какие зачистки поменяли выход и ещё не внесены в iiko ----------
@@ -1099,7 +1199,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, addPrep: addPrep, setPrep: setPrep, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

@@ -572,6 +572,30 @@
   .act-nums{display:flex; flex-wrap:wrap; gap:6px 18px; font-size:15px; color:var(--ink-soft);}
   .act-nums b{color:var(--ink); font-weight:650;}
   .act-note{font-size:13.5px; color:var(--ink-dim); margin-top:8px;}
+  .day-nav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}
+  .day-nav b{font-size:17px}.day-nav .chip{width:44px;padding:0;display:flex;align-items:center;justify-content:center}.day-nav .chip:disabled{opacity:.3}
+  .sh-tabs{margin-bottom:14px}
+  .ck-prog{color:var(--ink-soft);font-size:15px;margin:0 0 10px}.ck-prog b{color:var(--ink)}
+  .ck-list{display:flex;flex-direction:column;gap:8px}
+  .ck,.pp-main{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;background:var(--card);border-radius:16px;padding:14px 16px;cursor:pointer;min-height:56px}
+  .ck.brak{display:block;cursor:default}.ck-head{display:flex;align-items:center;gap:12px}
+  .ck-box{flex:0 0 26px;height:26px;border-radius:9px;border:2px solid #ffffff40;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#000}
+  .ck-box.on{background:var(--accent);border-color:var(--accent)}
+  .ck-t,.pp-t{display:flex;flex-direction:column;font-size:16.5px;font-weight:550;line-height:1.3}.ck-t small,.pp-t small{font-size:13.5px;color:var(--ink-soft);font-weight:450;margin-top:2px}
+  .ck.done .ck-t,.pp.done .pp-t{color:var(--ink-soft)}
+  .ck-time{color:var(--accent);font-weight:650}
+  .brk-list{margin:10px 0 0 38px;display:flex;flex-direction:column;gap:8px}
+  .brk{display:flex;flex-direction:column;font-size:15px}.brk small{color:var(--ink-soft);font-size:13px}.brk.bad span{color:#ff6b5b}
+  .lnk{all:unset;cursor:pointer;color:var(--accent)}
+  .brk-add{margin:10px 0 0 38px}
+  .pp-group{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+  .pp-who{display:flex;justify-content:space-between;font-size:15px;color:var(--ink-soft);margin:4px 2px 2px}.pp-who b{color:var(--ink);font-size:16px}
+  .pp{display:flex;align-items:center;gap:6px}.pp-main{flex:1}.pp-q{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+  .pp-rm{border:0;background:var(--card2);color:var(--ink-soft);width:44px;height:44px;border-radius:14px;font-size:20px;flex:0 0 auto}
+  .pp-sug{display:flex;flex-direction:column;margin-top:6px}.pp-sug button{all:unset;cursor:pointer;padding:11px 14px;border-radius:12px;background:var(--card2);margin-top:4px;font-size:15.5px}
+  .tk{background:var(--card);border-radius:16px;padding:10px;margin-bottom:8px}.tk-row{display:flex;gap:6px;margin-top:6px;align-items:center}
+  .tk .inp{min-height:44px;padding:10px 13px}.tk-time{width:96px;flex:0 0 auto}.tk .chip{min-height:44px;padding:0 13px}
+  .chip.active{background:var(--accent);color:#000}
   .act-top em{font-style:normal;color:var(--accent)}
   .iiko-sub{color:var(--ink-soft);font-size:15px;line-height:1.4;margin:6px 0 14px}
   .iiko-list{display:flex;flex-direction:column;gap:10px}
@@ -817,6 +841,8 @@ var Demo = (function(){
         return dr;
       case 'applyAct': return Core.applyAct(db, user, p);
       case 'iikoReport': return Core.iikoReport(db, user);
+      case 'getShift': case 'checkTask': case 'uncheckTask': case 'saveTasks': case 'addPrep': case 'setPrep': return Core[action](db, user, p);
+      case 'getTasks': return user && user.role==='admin' ? {tasks:Core.tasksAll(db)} : {error:'forbidden',message:'Нет доступа'};
       case 'iikoMark': return Core.iikoMark(db, user, p);
     }
     return {error:'unknown', message:'Неизвестное действие'};
@@ -877,7 +903,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='24.12 · бухгалтер: техкарты без знака';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · смена: чек-лист и план';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -927,6 +953,8 @@ function route(){
   if(parts[0]==='trash') return {view:'trash'};
   if(parts[0]==='log') return {view:'log'};
   if(parts[0]==='iiko') return {view:'iiko'};
+  if(parts[0]==='shift') return {view:'shift'};
+  if(parts[0]==='tasks') return {view:'tasks'};
   if(parts[0]==='views') return {view:'views'};
   if(parts[0]==='staff') return {view:'staff'};
   if(parts[0]==='import') return {view:'import'};
@@ -1090,6 +1118,7 @@ var ICONS = {
   exit:'<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
   team:'<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5c1-3.1 3.3-4.7 6-4.7s5 1.6 6 4.7"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 6M17.6 14.9c1.6.6 2.7 2.1 3.4 4.6"/>',
   special:'<path d="M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z"/>',
+  shift:'<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M8.5 17h7"/>',
   spark:'<path d="M12 2.5c.6 5.2 4.3 8.9 9.5 9.5-5.2.6-8.9 4.3-9.5 9.5-.6-5.2-4.3-8.9-9.5-9.5 5.2-.6 8.9-4.3 9.5-9.5z"/>'
 };
 function ic(name){ return '<svg class="i" viewBox="0 0 24 24">'+ICONS[name]+'</svg>'; }
@@ -1103,8 +1132,10 @@ function header(opts){
 function pageHead(title, sub){
   return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=rings1" alt="">'+brandHtml()+'<span class="who"><span class="person-name">'+esc(me().name)+'</span>'+(me().role?'<small class="person-role">'+esc(roleName(me().role))+'</small>':'')+'</span></div><h1 class="large">'+esc(title)+'</h1>'+(sub?'<div class="head-role">'+esc(sub)+'</div>':'')+'</div>';
 }
-var NAV = [{key:'menu', label:'Меню'}, {key:'special',label:'Special'}, {key:'pf', label:'ПФ'}, {key:'me', label:'Профиль'}];
+var NAV_ALL = [{key:'menu', label:'Меню'}, {key:'special',label:'Special'}, {key:'pf', label:'ПФ'}, {key:'shift', label:'Смена'}, {key:'me', label:'Профиль'}];
+var NAV = NAV_ALL;
 function tabbar(active){
+  NAV = NAV_ALL.filter(function(n){ return n.key!=='shift' || onShiftRole(); });
   var previous=document.querySelector('.tabbar .active');
   var to=NAV.findIndex(function(n){return n.key===active;});
   var from=previous?Array.from(previous.parentNode.children).indexOf(previous):to;
@@ -2145,6 +2176,165 @@ function renderLog(){
   }).join('') : emptyBox('Правок пока не было', 'Здесь будет видно, кто, когда и что поменял');
   $('root').innerHTML = html+'</main>';
 }
+/* ---------- СМЕНА: чек-лист су-шефа и план заготовок повара ---------- */
+function onShiftRole(){ var r=me().role; return r==='admin'||r==='sous'||r==='cook'; }
+function dayStr(d){ return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+function todayStr(){ return dayStr(new Date()); }
+function dayLabel(s){
+  var p=s.split('-'), d=new Date(+p[0],+p[1]-1,+p[2]), t=todayStr();
+  var mon=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][d.getMonth()];
+  var wd=['вс','пн','вт','ср','чт','пт','сб'][d.getDay()];
+  var y=new Date(); y.setDate(y.getDate()-1);
+  return (s===t?'Сегодня, ':s===dayStr(y)?'Вчера, ':wd+', ')+d.getDate()+' '+mon;
+}
+function shiftMove(n){ var p=state.shiftDate.split('-'), d=new Date(+p[0],+p[1]-1,+p[2]); d.setDate(d.getDate()+n); var s=dayStr(d); if(s>todayStr()) return; state.shiftDate=s; state.shift=null; renderShift(); }
+function hhmm(iso){ var d=new Date(iso); return isNaN(d)?'':('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function shiftApi(action,p,okMsg){ return api(action,p).then(function(r){ if(okMsg) toast(okMsg); state.shift=null; renderShift(); return r; }).catch(function(e){ toast(e.message); }); }
+function renderShift(){
+  if(!state.shiftDate || state.shiftDate>todayStr()) state.shiftDate=todayStr();
+  var edit=canEdit(), d=state.shiftDate, today=d===todayStr();
+  var html=pageHead('Смена', edit?'Чек-лист и заготовки':'Мой план заготовок')+'<main>'+
+    '<div class="day-nav"><button class="chip" data-sh="prev" aria-label="Предыдущий день">'+ic('back')+'</button><b>'+esc(dayLabel(d))+'</b><button class="chip" data-sh="next" aria-label="Следующий день"'+(today?' disabled':'')+'>'+ic('chev')+'</button></div>';
+  if(!state.shift || state.shift.date!==d){
+    $('root').innerHTML=html+'<div class="loading">Загрузка…</div></main>'+tabbar('shift'); bindShiftNav();
+    api('getShift',{date:d}).then(function(r){ state.shift=r; if(route().view==='shift') renderShift(); }).catch(function(e){ toast(e.message); });
+    return;
+  }
+  var s=state.shift;
+  if(edit){
+    var tab=state.shiftTab||'check';
+    html+='<div class="seg sh-tabs"><button class="'+(tab==='check'?'sel':'')+'" data-sh="tab:check">Чек-лист</button><button class="'+(tab==='prep'?'sel':'')+'" data-sh="tab:prep">Заготовки поваров</button></div>';
+    if(tab==='check'){
+      var done=0;
+      var items=s.tasks.map(function(t){
+        var ch=s.checks.filter(function(c){ return c.taskId===t.id; });
+        if(ch.length) done++;
+        if(t.kind==='brak'){
+          return '<div class="ck brak"><div class="ck-head"><span class="ck-box'+(ch.length?' on':'')+'">'+(ch.length?'✓':'')+'</span><span class="ck-t">'+esc(t.title)+(t.time?' <span class="ck-time">'+esc(t.time)+'</span>':'')+'</span></div>'+
+            (ch.length?'<div class="brk-list">'+ch.map(function(c){ return '<div class="brk'+(c.ok==='нет'?' bad':'')+'"><span>'+(c.ok==='нет'?'⚠︎ ':'')+esc(c.note)+'</span><small>'+esc(c.user)+' · '+hhmm(c.time)+(today&&(c.user===me().name||isAdmin())?' · <button class="lnk" data-sh="un:'+esc(c.id)+'">убрать</button>':'')+'</small></div>'; }).join('')+'</div>':'')+
+            (today?'<button class="btn ghost small brk-add" data-sh="brak:'+esc(t.id)+'">+ Проверка</button>':'')+'</div>';
+        }
+        var c=ch[0];
+        return '<button class="ck'+(c?' done':'')+'" data-sh="'+(c?'un:'+esc(c.id):'ck:'+esc(t.id))+'"'+(today?'':' disabled')+'><span class="ck-box'+(c?' on':'')+'">'+(c?'✓':'')+'</span><span class="ck-t">'+esc(t.title)+(t.time?' <span class="ck-time">'+esc(t.time)+'</span>':'')+
+          (c?'<small>'+esc(c.user)+' · '+hhmm(c.time)+'</small>':'')+'</span></button>';
+      }).join('');
+      html+='<div class="ck-prog">Выполнено <b>'+done+' из '+s.tasks.length+'</b></div><div class="ck-list">'+items+'</div>';
+      if(isAdmin()) html+='<button class="btn ghost" data-sh="tasks" style="width:100%;margin-top:14px">Настроить пункты чек-листа</button>';
+    }else{
+      var by={}; s.prep.forEach(function(x){ (by[x.user]=by[x.user]||[]).push(x); });
+      var names=Object.keys(by).sort();
+      html+= names.length ? names.map(function(n){
+        var l=by[n], k=l.filter(function(x){return x.done;}).length;
+        return '<div class="pp-group"><div class="pp-who"><b>'+esc(n)+'</b><span>'+k+' из '+l.length+'</span></div>'+l.map(prepRow).join('')+'</div>';
+      }).join('') : emptyBox('Планов пока нет', 'Повара составляют план заготовок у себя во вкладке «Смена»');
+    }
+  }else{
+    var l=s.prep, k=l.filter(function(x){return x.done;}).length;
+    if(l.length) html+='<div class="ck-prog">Сделано <b>'+k+' из '+l.length+'</b></div>';
+    html+= l.length ? '<div class="pp-group">'+l.map(prepRow).join('')+'</div>' : emptyBox('План пустой', today?'Добавь, что сегодня нужно заготовить, и отмечай по ходу':'В этот день плана не было');
+    if(today) html+='<button class="btn primary" data-sh="add" style="width:100%;margin-top:14px">+ Добавить заготовку</button>';
+  }
+  $('root').innerHTML=html+'</main>'+tabbar('shift');
+  bindShiftNav();
+}
+function prepRow(x){
+  var mine=x.user===me().name, today=state.shiftDate===todayStr(), can=today&&(mine||canEdit());
+  return '<div class="pp'+(x.done?' done':'')+'"><button class="pp-main" data-sh="pp:'+esc(x.id)+'"'+(can?'':' disabled')+'><span class="ck-box'+(x.done?' on':'')+'">'+(x.done?'✓':'')+'</span><span class="pp-t">'+esc(x.name)+
+    (x.done?'<small>'+esc(x.doneBy&&x.doneBy!==x.user?x.doneBy+' · ':'')+hhmm(x.doneAt)+'</small>':'')+'</span>'+(x.qty!==''?'<span class="pp-q">'+fmtNum(x.qty)+' '+esc(x.unit)+'</span>':'')+'</button>'+
+    (can&&(!x.done||canEdit())?'<button class="pp-rm" data-sh="rm:'+esc(x.id)+'" aria-label="Убрать">×</button>':'')+'</div>';
+}
+function bindShiftNav(){
+  document.querySelectorAll('[data-sh]').forEach(function(b){ b.onclick=function(ev){
+    ev.stopPropagation();
+    var a=b.getAttribute('data-sh'), v=a.indexOf(':')>0?a.slice(a.indexOf(':')+1):'', k=a.split(':')[0];
+    var d=state.shiftDate;
+    if(k==='prev') shiftMove(-1); else if(k==='next') shiftMove(1);
+    else if(k==='tab'){ state.shiftTab=v; renderShift(); }
+    else if(k==='ck') shiftApi('checkTask',{date:d,taskId:v});
+    else if(k==='un'){ var c=state.shift.checks.filter(function(x){return x.id===v;})[0]; if(!c) return;
+      if(c.user!==me().name&&!isAdmin()){ toast('Отметил '+c.user+' — снять может он или шеф'); return; }
+      confirmSheet('Снять отметку?', esc(c.title)+(c.note?'<br>'+esc(c.note):''), 'Снять', true, function(){ shiftApi('uncheckTask',{id:v}); }); }
+    else if(k==='brak') brakSheet(v);
+    else if(k==='pp'){ var x=state.shift.prep.filter(function(y){return y.id===v;})[0]; if(x) shiftApi('setPrep',{id:v,done:!x.done}); }
+    else if(k==='rm'){ var y=state.shift.prep.filter(function(z){return z.id===v;})[0]; if(y) confirmSheet('Убрать из плана?', esc(y.name), 'Убрать', true, function(){ shiftApi('setPrep',{id:v,remove:true}); }); }
+    else if(k==='add') prepSheet();
+    else if(k==='tasks'){ state.tasksEdit=null; go('#/tasks'); }
+  }; });
+}
+function brakSheet(taskId){
+  var ok=true;
+  sheet('<h2>Бракераж</h2><div class="sub2">Что проверил и как</div>'+
+    '<div class="field"><label>Что проверил</label><input class="inp" id="bk_what" placeholder="Соус жу, курица, бульон…"></div>'+
+    '<div class="field"><div class="seg"><button class="sel" data-bk="1" type="button">В норме</button><button data-bk="0" type="button">Замечание</button></div></div>'+
+    '<div class="field"><label>Комментарий</label><input class="inp" id="bk_note" placeholder="Необязательно: вкус, температура, срок, маркировка"></div>'+
+    '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" id="bk_save">Записать</button></div>', function(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelectorAll('[data-bk]').forEach(function(b){ b.onclick=function(){ ok=b.getAttribute('data-bk')==='1'; ov.querySelectorAll('[data-bk]').forEach(function(x){ x.classList.toggle('sel',x===b); }); }; });
+    ov.querySelector('#bk_save').onclick=function(){
+      var w=ov.querySelector('#bk_what').value.trim(), n=ov.querySelector('#bk_note').value.trim();
+      if(!w){ toast('Напиши, что проверил'); return; }
+      this.disabled=true; closeSheet();
+      shiftApi('checkTask',{date:state.shiftDate,taskId:taskId,note:w+(n?' — '+n:''),ok:ok},'Записано');
+    };
+    setTimeout(function(){ ov.querySelector('#bk_what').focus(); },50);
+  });
+}
+function prepSheet(){
+  var pick=null;
+  var pfs=(state.index||[]).filter(function(c){ return c.type==='pf' && !c.deleted; }).sort(function(a,b){ return a.name.localeCompare(b.name,'ru'); });
+  sheet('<h2>Добавить заготовку</h2>'+
+    '<div class="field"><label>Что заготовить</label><input class="inp" id="pp_q" placeholder="Начни писать: соус, лук, бульон…" autocomplete="off"><div class="pp-sug" id="pp_sug"></div></div>'+
+    '<div class="field"><label>Сколько</label><div class="two"><input class="inp" id="pp_qty" inputmode="decimal" placeholder="Необязательно"><select class="narrow" id="pp_unit">'+['г','кг','мл','л','шт','порц'].map(function(u){return '<option>'+u+'</option>';}).join('')+'</select></div></div>'+
+    '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" id="pp_save">Добавить</button></div>', function(ov){
+    var q=ov.querySelector('#pp_q'), sug=ov.querySelector('#pp_sug'), un=ov.querySelector('#pp_unit');
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    function draw(){
+      var t=q.value.trim().toLowerCase().replace(/ё/g,'е');
+      if(pick && pick.name===q.value){ sug.innerHTML=''; return; }
+      pick=null;
+      var list=t?pfs.filter(function(c){ return c.name.toLowerCase().replace(/ё/g,'е').indexOf(t)>=0; }).slice(0,8):[];
+      sug.innerHTML=list.map(function(c){ return '<button type="button" data-id="'+esc(c.id)+'">'+esc(c.name)+'</button>'; }).join('');
+      sug.querySelectorAll('button').forEach(function(b){ b.onclick=function(){ pick=pfs.filter(function(c){return c.id===b.dataset.id;})[0]; q.value=pick.name; if(pick.yieldUnit) un.value=pick.yieldUnit; sug.innerHTML=''; ov.querySelector('#pp_qty').focus(); }; });
+    }
+    q.oninput=draw;
+    ov.querySelector('#pp_save').onclick=function(){
+      var name=q.value.trim(); if(!name){ toast('Что заготовить?'); return; }
+      var qty=ov.querySelector('#pp_qty').value.trim().replace(',','.');
+      closeSheet();
+      shiftApi('addPrep',{date:state.shiftDate,cardId:pick&&pick.name===name?pick.id:'',name:name,qty:qty,unit:qty?un.value:''},'Добавлено');
+    };
+    setTimeout(function(){ q.focus(); },50);
+  });
+}
+function renderTasks(){
+  var html=header({back:true,title:'Пункты чек-листа'})+'<main>';
+  if(!state.tasksEdit){
+    $('root').innerHTML=html+'<div class="loading">Загрузка…</div></main>';
+    api('getTasks').then(function(r){ state.tasksEdit=(r.tasks||[]).filter(function(t){return t.active;}); render(); }).catch(function(e){ toast(e.message); });
+    return;
+  }
+  var L=state.tasksEdit;
+  html+='<div class="iiko-sub">Чек-лист общий на смену: его видят и отмечают су-шефы. Время — необязательно (например, пятиминутка 10:30). «Бракераж» — пункт, куда записывают каждую проверку.</div>'+
+    L.map(function(t,i){ return '<div class="tk"><input class="inp tk-title" data-i="'+i+'" value="'+esc(t.title)+'" placeholder="Задача"><div class="tk-row">'+
+      '<input class="inp tk-time" data-i="'+i+'" value="'+esc(t.time)+'" placeholder="Время">'+
+      '<button class="chip'+(t.kind==='brak'?' active':'')+'" data-tk="kind:'+i+'">Бракераж</button>'+
+      '<button class="chip" data-tk="up:'+i+'"'+(i?'':' disabled')+' aria-label="Выше">↑</button>'+
+      '<button class="chip" data-tk="rm:'+i+'" aria-label="Удалить">×</button></div></div>'; }).join('')+
+    '<button class="btn ghost" data-tk="add" style="width:100%;margin:6px 0 14px">+ Пункт</button>'+
+    '<button class="btn primary" data-tk="save" style="width:100%">Сохранить</button></main>';
+  $('root').innerHTML=html;
+  function sync(){ document.querySelectorAll('.tk-title').forEach(function(x){ L[+x.dataset.i].title=x.value; }); document.querySelectorAll('.tk-time').forEach(function(x){ L[+x.dataset.i].time=x.value; }); }
+  document.querySelectorAll('[data-tk]').forEach(function(b){ b.onclick=function(ev){
+    ev.stopPropagation(); sync();
+    var a=b.getAttribute('data-tk').split(':'), i=+a[1];
+    if(a[0]==='kind') L[i].kind=L[i].kind==='brak'?'check':'brak';
+    else if(a[0]==='up'){ var t=L[i]; L[i]=L[i-1]; L[i-1]=t; }
+    else if(a[0]==='rm') L.splice(i,1);
+    else if(a[0]==='add') L.push({id:'',title:'',time:'',kind:'check'});
+    else if(a[0]==='save'){ api('saveTasks',{tasks:L}).then(function(){ toast('Сохранено'); state.shift=null; state.tasksEdit=null; back(); }).catch(function(e){ toast(e.message); }); return; }
+    renderTasks();
+  }; });
+}
 /* ---------- ДЛЯ БУХГАЛТЕРА: выход зачисток, ещё не внесённый в iiko ---------- */
 function coefStr(n){ return String(n).replace('.',','); }
 function actPhotoLink(pid){ return pid.indexOf('demo:')===0 ? '' : 'https://drive.google.com/file/d/'+pid+'/view'; }
@@ -2309,6 +2499,8 @@ function render(){
   else if(r.view==='trash' && canEdit()) renderTrash();
   else if(r.view==='log' && canEdit()) renderLog();
   else if(r.view==='iiko' && (canEdit()||isBooks())) renderIiko();
+  else if(r.view==='shift' && onShiftRole()) renderShift();
+  else if(r.view==='tasks' && isAdmin()) renderTasks();
   else if(r.view==='views' && isAdmin()) renderViews();
   else if(r.view==='staff' && isAdmin()) renderStaff();
   else if(r.view==='import' && isAdmin()) renderImport();
@@ -2337,6 +2529,7 @@ document.addEventListener('click', function(ev){
   if(t.hasAttribute('data-nav')){
     var nv = t.getAttribute('data-nav');
     if(nv==='me'){ go('#/me'); return; }
+    if(nv==='shift'){ state.shift=null; go('#/shift'); return; }
     state.tab=nv; state.q=''; localStorage.setItem('ttk_tab', nv);
     if(route().view!=='list') go('#/'); else { renderList(); window.scrollTo(0,0); }
     return;
