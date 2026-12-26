@@ -906,7 +906,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='26.12 · смена (3)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · смена (4)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -2192,7 +2192,12 @@ function dayLabel(s){
 }
 function shiftMove(n){ var p=state.shiftDate.split('-'), d=new Date(+p[0],+p[1]-1,+p[2]); d.setDate(d.getDate()+n); var s=dayStr(d); if(s>todayStr()) return; state.shiftDate=s; state.shift=null; renderShift(); }
 function hhmm(iso){ var d=new Date(iso); return isNaN(d)?'':('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
-function shiftApi(action,p,okMsg){ return api(action,p).then(function(r){ if(okMsg) toast(okMsg); state.shift=null; renderShift(); return r; }).catch(function(e){ toast(e.message); }); }
+// запись → тихо перечитать смену, не показывая «Загрузка» (на экране остаются старые данные, пока не придут новые)
+function shiftRefresh(){ var d=state.shiftDate; return api('getShift',{date:d}).then(function(r){ if(state.shiftDate!==d) return; state.shift=r; if(route().view==='shift') renderShift(); }); }
+function shiftApi(action,p,okMsg){
+  return api(action,p).then(function(r){ if(okMsg) toast(okMsg); return shiftRefresh().then(function(){ return r; }); })
+    .catch(function(e){ toast(e.message); shiftRefresh().catch(function(){}); });
+}
 function renderShift(){
   if(!state.shiftDate || state.shiftDate>todayStr()) state.shiftDate=todayStr();
   var edit=canEdit(), d=state.shiftDate, today=d===todayStr();
@@ -2256,12 +2261,16 @@ function bindShiftNav(){
     var d=state.shiftDate;
     if(k==='prev') shiftMove(-1); else if(k==='next') shiftMove(1);
     else if(k==='tab'){ state.shiftTab=v; renderShift(); }
-    else if(k==='ck') shiftApi('checkTask',{date:d,taskId:v});
-    else if(k==='un'){ var c=state.shift.checks.filter(function(x){return x.id===v;})[0]; if(!c) return;
+    else if(k==='ck'){ var tt=state.shift.tasks.filter(function(t){return t.id===v;})[0];
+      state.shift.checks.push({id:'tmp',taskId:v,title:tt?tt.title:'',user:me().name,time:new Date().toISOString(),note:'',ok:''}); renderShift();
+      shiftApi('checkTask',{date:d,taskId:v}); }
+    else if(k==='un'){ var c=state.shift.checks.filter(function(x){return x.id===v;})[0]; if(!c||v==='tmp') return;
       if(c.user!==me().name&&!isAdmin()){ toast('Отметил '+c.user+' — снять может он или шеф'); return; }
       confirmSheet('Снять отметку?', esc(c.title)+(c.note?'<br>'+esc(c.note):''), 'Снять', true, function(){ shiftApi('uncheckTask',{id:v}); }); }
     else if(k==='brak') brakSheet(v);
-    else if(k==='pp'){ var x=state.shift.prep.filter(function(y){return y.id===v;})[0]; if(x) shiftApi('setPrep',{id:v,done:!x.done}); }
+    else if(k==='pp'){ var x=state.shift.prep.filter(function(y){return y.id===v;})[0]; if(!x) return;
+      var nd=!x.done; x.done=nd; x.doneAt=nd?new Date().toISOString():''; x.doneBy=nd?me().name:''; renderShift();
+      shiftApi('setPrep',{id:v,done:nd}); }
     else if(k==='rm'){ var y=state.shift.prep.filter(function(z){return z.id===v;})[0]; if(y) confirmSheet('Убрать из плана?', esc(y.name), 'Убрать', true, function(){ shiftApi('setPrep',{id:v,remove:true}); }); }
     else if(k==='add') prepSheet();
     else if(k==='tasks'){ state.tasksEdit=null; go('#/tasks'); }
