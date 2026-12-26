@@ -906,7 +906,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='26.12 · смена (5)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · смена (6)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -2247,7 +2247,7 @@ function renderShift(){
   bindShiftNav();
 }
 function prepRow(x){
-  var mine=x.user===me().name, today=state.shiftDate===todayStr(), can=today&&(mine||canEdit());
+  var mine=x.user===me().name, today=state.shiftDate===todayStr(), can=today&&(mine||canEdit())&&x.id.indexOf('tmp')!==0;
   return '<div class="pp'+(x.done?' done':'')+'"><button class="pp-main" data-sh="pp:'+esc(x.id)+'"'+(can?'':' disabled')+'><span class="ck-box'+(x.done?' on':'')+'">'+(x.done?'✓':'')+'</span><span class="pp-t">'+esc(x.name)+
     (x.done?'<small>'+esc(x.doneBy&&x.doneBy!==x.user?x.doneBy+' · ':'')+hhmm(x.doneAt)+'</small>':'')+'</span>'+(x.qty!==''?'<span class="pp-q">'+fmtNum(x.qty)+' '+esc(x.unit)+'</span>':'')+'</button>'+
     (can&&(!x.done||canEdit())?'<button class="pp-rm" data-sh="rm:'+esc(x.id)+'" aria-label="Убрать">×</button>':'')+'</div>';
@@ -2289,7 +2289,8 @@ function brakSheet(taskId){
       var w=ov.querySelector('#bk_what').value.trim(), n=ov.querySelector('#bk_note').value.trim();
       if(!w){ toast('Напиши, что проверил'); return; }
       this.disabled=true; closeSheet();
-      shiftApi('checkTask',{date:state.shiftDate,taskId:taskId,note:w+(n?' — '+n:''),ok:ok},'Записано');
+      state.shift.checks.push({id:'tmp',taskId:taskId,title:'',user:me().name,time:new Date().toISOString(),note:w+(n?' — '+n:''),ok:ok?'да':'нет'}); renderShift();
+      shiftApi('checkTask',{date:state.shiftDate,taskId:taskId,note:w+(n?' — '+n:''),ok:ok});
     };
     setTimeout(function(){ ov.querySelector('#bk_what').focus(); },50);
   });
@@ -2316,7 +2317,10 @@ function prepSheet(){
       var name=q.value.trim(); if(!name){ toast('Что заготовить?'); return; }
       var qty=ov.querySelector('#pp_qty').value.trim().replace(',','.');
       closeSheet();
-      shiftApi('addPrep',{date:state.shiftDate,cardId:pick&&pick.name===name?pick.id:'',name:name,qty:qty,unit:qty?un.value:''},'Добавлено');
+      // сразу на экран, сервер сохраняет в фоне
+      state.shift.prep.push({id:'tmp'+Date.now(),user:me().name,cardId:'',name:name,qty:qty===''?'':Number(qty),unit:qty?un.value:'',done:false,doneAt:'',doneBy:''});
+      renderShift();
+      shiftApi('addPrep',{date:state.shiftDate,cardId:pick&&pick.name===name?pick.id:'',name:name,qty:qty,unit:qty?un.value:''});
     };
     setTimeout(function(){ q.focus(); },50);
   });
