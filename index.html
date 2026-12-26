@@ -906,7 +906,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='26.12 · смена (2)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='26.12 · смена (3)';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -2206,7 +2206,7 @@ function renderShift(){
   var s=state.shift;
   if(edit){
     var tab=state.shiftTab||'check';
-    html+='<div class="seg sh-tabs"><button class="'+(tab==='check'?'sel':'')+'" data-sh="tab:check">Чек-лист</button><button class="'+(tab==='prep'?'sel':'')+'" data-sh="tab:prep">Заготовки поваров</button></div>';
+    html+='<div class="seg sh-tabs"><button class="'+(tab==='check'?'sel':'')+'" data-sh="tab:check">Чек-лист</button><button class="'+(tab==='prep'?'sel':'')+'" data-sh="tab:prep">Заготовки</button></div>';
     if(tab==='check'){
       var done=0;
       var items=s.tasks.map(function(t){
@@ -2229,7 +2229,8 @@ function renderShift(){
       html+= names.length ? names.map(function(n){
         var l=by[n], k=l.filter(function(x){return x.done;}).length;
         return '<div class="pp-group"><div class="pp-who"><b>'+esc(n)+'</b><span>'+k+' из '+l.length+'</span></div>'+l.map(prepRow).join('')+'</div>';
-      }).join('') : emptyBox('Планов пока нет', 'Повара составляют план заготовок у себя во вкладке «Смена»');
+      }).join('') : emptyBox('Планов пока нет', 'Повара составляют план у себя во вкладке «Смена». Свой план можно добавить кнопкой ниже');
+      if(today) html+='<button class="btn primary" data-sh="add" style="width:100%;margin-top:6px">+ Добавить заготовку</button>';
     }
   }else{
     var l=s.prep, k=l.filter(function(x){return x.done;}).length;
