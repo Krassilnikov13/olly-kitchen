@@ -168,6 +168,10 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-tools{margin-bottom:11px}
 .tm-tools .btn[data-tm]{color:#ff994f;background:#21170f;border:0;border-radius:15px;font-weight:550}
 .tm-wrap{background:#101012;box-shadow:none;border-radius:20px;padding-bottom:0}
+/* зелёное свечение по таблице: мягко из углов и тонкий светящийся край */
+.tm-wrap{background:radial-gradient(120% 60% at 0% 0%,rgba(128,230,204,.10),transparent 55%),radial-gradient(90% 50% at 100% 100%,rgba(128,230,204,.07),transparent 60%),#101012;box-shadow:0 0 0 1px rgba(128,230,204,.16),0 0 26px -6px rgba(128,230,204,.28)}
+.tm .nm{background:linear-gradient(90deg,#0f1513,#101012)}
+.tm tr:first-child>th.nm,.tm tr:first-child>th.dh:not(.td){background:#141b19}
 .tm .nm{box-shadow:none}
 .tm .nm b{font-size:14px;letter-spacing:-.025em;font-weight:620}
 .tm .nm small{margin-top:2px;color:#a2a2ac}
