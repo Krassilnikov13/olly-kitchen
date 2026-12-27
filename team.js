@@ -54,8 +54,32 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm .dh.we{color:#ffab71}
 .tm .dh.td{color:var(--tm-accent);font-weight:700}
 .tm .dh.td b{background:var(--tm-accent);color:#170d05;border-radius:18px;line-height:24px;width:30px;margin:0 auto 1px}
-.tm .grp td{text-align:left;height:30px;background:linear-gradient(#29292d,#29292d) center/100% 1px no-repeat}
-.tm .grp span{position:sticky;left:0;display:inline-block;background:#101012;color:#c2c2cc;font-size:10.5px;letter-spacing:.075em;text-transform:uppercase;font-weight:700;padding:5px 10px}
+
+/* Цвет и знак привязаны к группе, даже если в табеле виден только один цех. */
+.tm .grp td{text-align:left;height:39px;padding:5px 0 4px}
+.tm .grp span{
+  --band:180,186,200;
+  position:sticky;left:0;display:flex;align-items:center;gap:7px;
+  width:276px;max-width:100%;min-height:30px;padding:4px 10px;
+  background:linear-gradient(95deg,rgba(var(--band),.16),rgba(var(--band),.065) 57%,transparent);
+  color:rgb(var(--band));font-size:11.5px;font-weight:700;
+  line-height:1.2;letter-spacing:.065em;text-transform:uppercase;
+}
+.tm .grp span::before{
+  content:"";width:18px;height:18px;flex:none;background:currentColor;
+  -webkit-mask:var(--band-icon) center/contain no-repeat;
+  mask:var(--band-icon) center/contain no-repeat
+}
+.tm .grp span::after{
+  content:"";flex:1;height:1px;margin-left:4px;
+  background:linear-gradient(90deg,rgba(var(--band),.42),transparent)
+}
+.tm .grp span{--band:180,186,200;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%207h14M5%2012h14M5%2017h14%22/%3E%3C/svg%3E")}
+.tm .grp span[data-group="Шеф"]{--band:255,146,71;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%3E%0A%3Ctitle%3EOlly%20plus%3C/title%3E%0A%3Cg%20transform%3D%22translate%28512%20512%29%20scale%281.11%29%20translate%28-1562.5%20-1125%29%22%20stroke%3D%22%23FF812E%22%20stroke-width%3D%2248%22%20fill%3D%22none%22%3E%0A%20%3Ccircle%20cx%3D%221437%22%20cy%3D%22921.5%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221675.5%22%20cy%3D%22915%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221801%22%20cy%3D%221117.5%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221688%22%20cy%3D%221328%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221449.5%22%20cy%3D%221335%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221324%22%20cy%3D%221132%22%20r%3D%22176.5%22/%3E%0A%3C/g%3E%3C/svg%3E%0A")}
+.tm .grp span[data-group="Су-шеф"]{--band:208,174,255;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2011l7-6%207%206M5%2018l7-6%207%206%22/%3E%3C/svg%3E")}
+.tm .grp span[data-group="ГЦ"]{--band:255,126,110;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202c.6%205-6.8%207.4-6.8%2013a6.8%206.8%200%200%200%2013.6%200c0-3-1.3-5.5-2.5-6.8%200%202.1-1%203.3-2%203.8%201.2-4.2-.3-7.8-2.3-10ZM9.5%2021c-1.6-3%20.8-4.8%202.3-6.3%201.6%201.8%203.9%203.8%202.6%206.3%22/%3E%3C/svg%3E")}
+.tm .grp span[data-group="ХЦ"]{--band:108,209,255;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20M9%204l3%203%203-3M9%2020l3-3%203%203M3.34%207l17.32%2010M3.6%2010.6l4-1.1-1.1-4M20.4%2013.4l-4%201.1%201.1%204M3.34%2017%2020.66%207M3.6%2013.4l4%201.1-1.1%204M20.4%2010.6l-4-1.1%201.1-4%22/%3E%3C/svg%3E")}
+.tm .grp span[data-group="Помощник"]{--band:118,220,192;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203Q13%2011%2021%2012Q13%2013%2012%2021Q11%2013%203%2012Q11%2011%2012%203Z%22/%3E%3C/svg%3E")}
 .tm tr:not(.grp)>td{height:48px}
 .tm .c{
   appearance:none;display:flex;align-items:center;justify-content:center;width:46px;height:44px;
@@ -218,7 +242,7 @@ function setMark(u,d,m){ var t=T().data; if(m!=='') t.marks[u+'|'+d]=m; else del
 function grpRows(crew, cols, cell){
   var h='', g='';
   crew.forEach(function(u){
-    if(u.team!==g){ g=u.team; h+='<tr class="grp"><td colspan="'+(cols+2)+'"><span>'+esc({'Шеф':'Шеф','Су-шеф':'Су-шефы','ГЦ':'Горячий цех','ХЦ':'Холодный цех','Помощник':'Помощники'}[g]||g)+'</span></td></tr>'; }
+    if(u.team!==g){ g=u.team; h+='<tr class="grp"><td colspan="'+(cols+2)+'"><span data-group="'+esc(g)+'">'+esc({'Шеф':'Шеф','Су-шеф':'Су-шефы','ГЦ':'Горячий цех','ХЦ':'Холодный цех','Помощник':'Помощники'}[g]||g)+'</span></td></tr>'; }
     h+=cell(u);
   });
   return h;
