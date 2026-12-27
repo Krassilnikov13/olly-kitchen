@@ -156,7 +156,9 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-entry{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 14px;padding:14px;border:none;border-radius:18px;background:#19191d;text-align:left;cursor:pointer}
 .tm-entry svg:first-child{color:var(--tm-accent);flex:none}
 .tm-entry b{display:block;font-size:16px}.tm-entry small{display:block;color:var(--tm-soft);font-size:13px;margin-top:2px}
-.tm-entry .tm-today{margin-left:auto;font-size:13px;font-weight:650;color:var(--tm-accent);text-align:right}
+.tm-entry>span:not(.tm-today){min-width:0;flex:1}
+.tm-entry .tm-today{margin-left:auto;flex:none;white-space:nowrap;font-size:17px;font-weight:700;color:var(--tm-accent);text-align:right;font-variant-numeric:tabular-nums}
+.tm-entry .tm-today small{display:block;margin:0 0 1px;font-size:11px;font-weight:600;color:var(--tm-soft);text-transform:uppercase;letter-spacing:.06em}
 @keyframes tm-rise{from{opacity:.6;transform:translateY(14px)}to{opacity:1;transform:none}}
 .tm-screen .tm-tabs{background:#18181b;border-radius:17px;padding:3px}
 .tm-screen .tm-tabs button{border-radius:14px;font-size:15px}
@@ -769,7 +771,7 @@ function exportXlsx(){
 function teamEntryHtml(){
   var D=state.team&&state.team.data, s='';
   if(D && D.sched) s=D.sched[me().name+'|'+today()]||'';
-  return '<button class="tm-entry" data-sh="team">'+ic('team')+'<span><b>График и табель</b><small>'+(isMgr()?'Смены кухни и отработанные дни':'Мои смены и отработанные дни')+'</small></span>'+(s?'<span class="tm-today">Сегодня '+esc(s==='вых'?'выходной':shortShift(s))+'</span>':ic('chev'))+'</button>';
+  return '<button class="tm-entry" data-sh="team">'+ic('team')+'<span><b>График и табель</b><small>'+(isMgr()?'Смены кухни и отработанные дни':'Мои смены и отработанные дни')+'</small></span>'+(s?'<span class="tm-today"><small>Сегодня</small>'+esc(s==='вых'?'выходной':shortShift(s))+'</span>':ic('chev'))+'</button>';
 }
 window.renderTeam=renderTeam; window.teamEntryHtml=teamEntryHtml; window.teamBuildXlsx=buildXlsx;
 })();
