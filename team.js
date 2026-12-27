@@ -158,6 +158,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-entry b{display:block;font-size:16px}.tm-entry small{display:block;color:var(--tm-soft);font-size:13px;margin-top:2px}
 .tm-entry>span:not(.tm-today){min-width:0;flex:1}
 .tm-entry .tm-today{margin-left:auto;flex:none;white-space:nowrap;font-size:17px;font-weight:700;color:var(--tm-accent);text-align:right;font-variant-numeric:tabular-nums}
+.tm-entry .tm-today.off{color:#80e6cc}
 .tm-entry .tm-today small{display:block;margin:0 0 1px;font-size:11px;font-weight:600;color:var(--tm-soft);text-transform:uppercase;letter-spacing:.06em}
 @keyframes tm-rise{from{opacity:.6;transform:translateY(14px)}to{opacity:1;transform:none}}
 .tm-screen .tm-tabs{background:#18181b;border-radius:17px;padding:3px}
@@ -786,10 +787,23 @@ function exportXlsx(){
   toast('Файл «'+name+'» скачан');
 }
 // карточка-вход на вкладке «Смена»: сегодняшняя смена человека
+function todayBadge(s){
+  if(!s) return ic('chev');
+  return '<span class="tm-today'+(s==='вых'?' off':'')+'"><small>Сегодня</small>'+esc(s==='вых'?'выходной':shortShift(s))+'</span>';
+}
 function teamEntryHtml(){
-  var D=state.team&&state.team.data, s='';
-  if(D && D.sched) s=D.sched[me().name+'|'+today()]||'';
-  return '<button class="tm-entry" data-sh="team">'+ic('team')+'<span><b>График и табель</b><small>'+(isMgr()?'Смены кухни и отработанные дни':'Мои смены и отработанные дни')+'</small></span>'+(s?'<span class="tm-today"><small>Сегодня</small>'+esc(s==='вых'?'выходной':shortShift(s))+'</span>':ic('chev'))+'</button>';
+  var td=today(), D=state.team&&state.team.data, s, known=false, c=state.teamToday;
+  if(D && D.sched && D.from<=td && D.to>=td){ s=D.sched[me().name+'|'+td]||''; known=true; }
+  else if(c && c.d===td && c.u===me().name){ s=c.s; known=true; }
+  if(!known && !(c && c.loading===td)){
+    // смена на сегодня подгружается сама, без захода в график
+    state.teamToday={d:td, u:me().name, loading:td};
+    api('getTeam',{from:td,to:td}).then(function(r){
+      var v=(r.sched||{})[me().name+'|'+td]||''; state.teamToday={d:td, u:me().name, s:v};
+      var b=document.querySelector('.tm-entry[data-sh="team"]'); if(b){ var o=b.lastElementChild; if(o) o.outerHTML=todayBadge(v); }
+    }).catch(function(){ state.teamToday=null; });
+  }
+  return '<button class="tm-entry" data-sh="team">'+ic('team')+'<span><b>График и табель</b><small>'+(isMgr()?'Смены кухни и отработанные дни':'Мои смены и отработанные дни')+'</small></span>'+todayBadge(s||'')+'</button>';
 }
 window.renderTeam=renderTeam; window.teamEntryHtml=teamEntryHtml; window.teamBuildXlsx=buildXlsx;
 })();
