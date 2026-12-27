@@ -220,6 +220,13 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-panel .tm-chips button{padding-inline:3px;overflow-wrap:anywhere}
 .tm-panel .tm-chips [data-g]{font-size:14px}
 /* широкий экран (Mac, планшет): таблица на всю ширину рамки, клетки растягиваются */
+/* итоговые дни: зелёная колонка */
+.tm .dh.sum{color:#80e6cc!important}.tm .dh.sum b{color:#bff5e6}
+.tm tr:first-child>th.dh.sum{background:#16302a!important}
+.tm td.tot{background:rgba(128,230,204,.07)}
+.tm td.tot span{display:inline-flex;align-items:center;justify-content:center;min-width:40px;height:34px;padding:0 6px;border-radius:11px;background:rgba(128,230,204,.16);color:#a8f2dd;box-shadow:0 0 14px -3px rgba(128,230,204,.45);font-size:16px;font-weight:750}
+.tm td.tot.all span{background:#2a6b58;color:#fff;box-shadow:0 0 18px -2px rgba(128,230,204,.6)}
+.tm td.tot.zero span{background:none;box-shadow:none;color:#5d5d66}
 @media(min-width:760px){
 .tm-wrap .tm{width:100%;min-width:max-content}
 .tm .dh,.tm .tot,.tm tr:not(.grp)>td:not(.nm){max-width:none;width:auto}
@@ -357,11 +364,11 @@ function renderTeam(){
     var sumOf=function(u,list){ return list.reduce(function(s,d){ return s+markVal(markOf(D,u,d).v); },0); };
     var totals={}; crew.forEach(function(u){ totals[u.name]=sumOf(u.name,all); });
     var half=function(list,last){
-      return '<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list, '<th class="dh"><b>Дни</b>2 нед.</th>'+(last?'<th class="dh"><b>Всего</b>месяц</th>':''))+grpRows(crew, list.length+(last?2:1), function(u){
+      return '<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list, '<th class="dh sum"><b>Дни</b>2 нед.</th>'+(last?'<th class="dh sum all"><b>Всего</b>месяц</th>':''))+grpRows(crew, list.length+(last?2:1), function(u){
         return '<tr>'+nameCell(u, D.all?'person':'')+list.map(function(d){ var m=markOf(D,u.name,d), ed=mgr&&d<=td;
           return '<td><button class="c '+markCls(m.v)+(m.auto&&m.v?' auto':'')+(d===td?' td':'')+'"'+(ed?' data-tm="mark" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(markTxt(m.v))+'</button></td>'; }).join('')+
-          '<td class="tot">'+fmt(sumOf(u.name,list))+'</td>'+
-          (last?'<td class="tot">'+fmt(totals[u.name])+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
+          (function(v){ return '<td class="tot'+(v?'':' zero')+'"><span>'+fmt(v)+'</span></td>'; })(sumOf(u.name,list))+
+          (last?'<td class="tot all'+(totals[u.name]?'':' zero')+'">'+'<span>'+fmt(totals[u.name])+'</span>'+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
     };
     if(!D.all && crew.length) html+='<div class="ck-prog"><svg aria-hidden="true" viewBox="0 0 860 800" fill="none" stroke="#FF812E" stroke-width="17"><circle cx="305" cy="196" r="176"/><circle cx="544" cy="189" r="176"/><circle cx="192" cy="406" r="176"/><circle cx="669" cy="392" r="176"/><circle cx="320" cy="615" r="176"/><circle cx="557" cy="603" r="176"/></svg>Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
