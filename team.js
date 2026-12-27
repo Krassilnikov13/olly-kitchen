@@ -248,7 +248,7 @@ function renderTeam(){
   if(!load()){ $('root').innerHTML=html+'<div class="loading">Загрузка…</div></main>'; bind(); return; }
   var D=t.data, td=today();
   if(t.tab==='sched'){
-    if(isAdmin()) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="addp">'+ic('plus')+'Добавить сотрудника</button></div>';
+    if(isAdmin()) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="addp">'+ic('plus')+'Добавить сотрудника</button><button class="btn ghost small" data-tm="imp" style="margin-top:8px">Загрузить график текстом</button></div>';
     if(mgr) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="copy"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a3 3 0 0 0-3-2H6a3 3 0 0 0-3 3v6q0 3 2 3"/></svg>Скопировать прошлые 2 недели</button></div>';
     var list=days(p.from,p.to);
     html+='<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list)+grpRows(D.crew, list.length, function(u){
@@ -298,6 +298,7 @@ function bind(){
     else if(a==='cell') shiftSheet(u,d);
     else if(a==='row') personMenu(u);
     else if(a==='addp') addPersonSheet();
+    else if(a==='imp') importSheet();
     else if(a==='mark') markSheet(u,d);
     else if(a==='person') personSheet(u);
     else if(a==='copy') copyPrev();
@@ -399,6 +400,81 @@ function addPersonSheet(){
     setTimeout(function(){ var n=ov.querySelector('#tm_nn'); if(n&&!f.name) n.focus(); },50);
   }
   sheet(body(), bindA);
+}
+// ---------- загрузка графика текстом (шеф) ----------
+var POST_TEAM=[[/су.?шеф/i,'Су-шеф'],[/шеф/i,'Шеф'],[/помощ/i,'Помощник'],[/хц|холод/i,'ХЦ'],[/гц|горяч|бригадир|повар/i,'ГЦ']];
+function teamFromPost(p){ for(var i=0;i<POST_TEAM.length;i++) if(POST_TEAM[i][0].test(p||'')) return POST_TEAM[i][1]; return 'ГЦ'; }
+function parseSchedText(txt){
+  var lines=String(txt||'').replace(/\r/g,'').split('\n'), start='', people=[], bad=[];
+  lines.forEach(function(l){
+    var raw=l; l=l.trim(); if(!l) return;
+    var m=/^с\s+(\d{1,2})\.(\d{1,2})\.(\d{4})$/i.exec(l);
+    if(m){ start=m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2); return; }
+    var parts=raw.indexOf('\t')>=0?raw.split('\t'):l.split('|');
+    if(parts.length<2){ bad.push(l); return; }
+    var name=parts[0].trim().replace(/\s+/g,' '), post=parts[1].trim();
+    var cells=raw.indexOf('\t')>=0?parts.slice(2):(parts[2]||'').trim().split(/\s+/);
+    if(!name) return;
+    var sh=cells.map(function(c){ c=String(c||'').trim(); if(!c||c==='·'||c==='.') return ''; var v=Core.shiftOk_(c); if(v===null){ bad.push(name+': '+c); return ''; } return v; });
+    people.push({name:name, post:post, team:teamFromPost(post), shifts:sh});
+  });
+  return {start:start, people:people, bad:bad};
+}
+function guessStaff(name, staff){
+  var n=name.toLowerCase(), ex=staff.filter(function(s){ return s.name.toLowerCase()===n; })[0]; if(ex) return ex.name;
+  var first=n.split(' ')[0], hit=staff.filter(function(s){ return s.name.toLowerCase().split(/[\s(]+/)[0]===first; });
+  return hit.length===1?hit[0].name:'';
+}
+function importSheet(){
+  sheet('<div class="tm-panel"><h2>Загрузить график текстом</h2><div class="sub2">Первая строка — «с 20.12.2026». Дальше по строке на человека: Имя | Должность | смены через пробел (7-19, 12-00, вых, отп, · — пусто). Можно вставить строки, скопированные из Excel.</div>'+
+    '<div class="field"><textarea class="inp" id="tm_imp" rows="10" style="font-family:ui-monospace,monospace;font-size:12px" placeholder="с 20.12.2026&#10;Имя Фамилия | Повар гц | 7-19 вых 12-00 …"></textarea></div>'+
+    '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" id="tm_impGo">Дальше</button></div></div>', function(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelector('#tm_impGo').onclick=function(){
+      var r=parseSchedText(ov.querySelector('#tm_imp').value);
+      if(!r.start){ toast('Первой строкой напиши дату: с 20.12.2026'); return; }
+      if(!r.people.length){ toast('Не нашёл ни одной строки с людьми'); return; }
+      var btn=this; btn.disabled=true; btn.textContent='Сверяю…';
+      api('listStaff',{}).then(function(s){ closeSheet(); importMap(r, (s.staff||[]).filter(function(u){ return u.role==='admin'||u.role==='sous'||u.role==='cook'; })); })
+        .catch(function(e){ btn.disabled=false; btn.textContent='Дальше'; toast(e.message); });
+    };
+  });
+}
+function importMap(r, staff){
+  var end=add(r.start, Math.max.apply(null, r.people.map(function(p){ return p.shifts.length; }).concat([1]))-1);
+  r.people.forEach(function(p){ p.to=guessStaff(p.name, staff); if(!p.to) p.to=p.shifts.some(Boolean)||p.team==='ХЦ'?'+new':'-skip'; });
+  var opts=staff.map(function(s){ return s.name; });
+  sheet('<div class="tm-panel"><h2>Кто есть кто</h2><div class="sub2">'+pd(r.start).getDate()+' '+MON_G[pd(r.start).getMonth()]+' – '+pd(end).getDate()+' '+MON_G[pd(end).getMonth()]+' · '+r.people.length+' чел.'+(r.bad.length?' · не понял: '+esc(r.bad.slice(0,3).join(', ')):'')+'</div>'+
+    r.people.map(function(p,i){ var n=p.shifts.filter(Boolean).length;
+      return '<div class="field"><label>'+esc(p.name)+' · '+esc(p.post)+' → '+esc(p.team)+' · смен: '+n+'</label><select class="inp" data-i="'+i+'">'+
+        '<option value="+new"'+(p.to==='+new'?' selected':'')+'>Создать нового сотрудника</option><option value="-skip"'+(p.to==='-skip'?' selected':'')+'>Пропустить</option>'+
+        opts.map(function(o){ return '<option value="'+esc(o)+'"'+(p.to===o?' selected':'')+'>Это: '+esc(o)+'</option>'; }).join('')+'</select></div>'; }).join('')+
+    '<div class="field-hint tm-alert">Новым сотрудникам придумаю PIN и покажу список. Должность и цех у найденных обновятся. Смены в эти дни перезапишутся.</div>'+
+    '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" id="tm_impOk">Загрузить</button></div></div>', function(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelectorAll('select[data-i]').forEach(function(s){ s.onchange=function(){ r.people[+s.getAttribute('data-i')].to=s.value; }; });
+    ov.querySelector('#tm_impOk').onclick=function(){ var b=this; b.disabled=true; b.textContent='Загружаю…'; runImport(r, staff, b); };
+  });
+}
+function runImport(r, staff, btn){
+  var used={}, made=[], chain=Promise.resolve(), byName={};
+  staff.forEach(function(s){ byName[s.name]=s; used[s.pin]=1; });
+  function pin(){ for(var k=0;k<200;k++){ var p=String(1000+Math.floor(Math.random()*9000)); if(!used[p]){ used[p]=1; return p; } } return String(Date.now()).slice(-6); }
+  r.people.forEach(function(p){
+    if(p.to==='-skip') return;
+    if(p.to==='+new'){ var pn=pin(); chain=chain.then(function(){ return api('saveStaff',{orig:'',name:p.name,role:p.team==='Су-шеф'?'sous':'cook',pin:pn,active:true,post:p.post,team:p.team}); }).then(function(){ p.user=p.name; made.push(p.name+' — PIN '+pn); }); return; }
+    var s=byName[p.to]; p.user=p.to;
+    if(s && (s.post!==p.post || s.team!==p.team)) chain=chain.then(function(){ return api('saveStaff',{orig:s.name,name:s.name,role:s.role,pin:'',active:true,post:p.post,team:p.team}); });
+  });
+  chain.then(function(){
+    var ops=[]; r.people.forEach(function(p){ if(!p.user) return; p.shifts.forEach(function(sh,i){ if(sh) ops.push({a:'sched',date:add(r.start,i),user:p.user,shift:sh}); }); });
+    var c=Promise.resolve(); for(var i=0;i<ops.length;i+=300) (function(part){ c=c.then(function(){ return api('teamOps',{from:r.start,to:r.start,ops:part}); }); })(ops.slice(i,i+300));
+    return c.then(function(){ return ops.length; });
+  }).then(function(n){
+    closeSheet(); var t=T(); t.tab='sched'; t.anchor=monday(add(r.start,1)); t.data=null; t.key=''; state.staff=null; if(typeof loginState!=='undefined') loginState.users=null;
+    renderTeam(); toast('Загружено смен: '+n);
+    if(made.length) setTimeout(function(){ sheet('<div class="tm-panel"><h2>Новые сотрудники</h2><div class="sub2">Запиши PIN и раздай. Поменять можно в «Сотрудниках».</div><div style="white-space:pre-line;font-size:15px;line-height:1.7;margin:12px 0">'+esc(made.join('\n'))+'</div><div class="actions"><button class="btn primary" data-x>Понятно</button></div></div>', function(ov){ ov.querySelector('[data-x]').onclick=closeSheet; }); }, 400);
+  }).catch(function(e){ btn.disabled=false; btn.textContent='Загрузить'; toast(e.message); });
 }
 function cycleSheet(u){
   var D=T().data, me_=D.crew.filter(function(x){return x.name===u;})[0]||{}, f={shift:(D.shifts||[])[0], on:me_.team==='ХЦ'?4:5, off:2, from:T().anchor, weeks:4};
