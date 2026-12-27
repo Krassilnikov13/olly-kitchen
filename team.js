@@ -40,9 +40,8 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 }
 .tm-wrap::-webkit-scrollbar{display:none}
 /* строка с числами закреплена: таблица листается внутри своей рамки, шапка дней остаётся сверху */
-.tm-wrap{--nav:calc(62px + env(safe-area-inset-top));position:sticky;top:var(--nav);max-height:calc(100dvh - var(--nav) - 10px);overflow-y:auto}
-.tm tr:first-child>th{position:sticky;top:0;z-index:3}
-.tm tr:first-child>th.nm{left:0;z-index:4}
+.tm tr:first-child>th{position:relative;z-index:3;will-change:transform}
+.tm tr:first-child>th.nm{position:sticky;left:0;z-index:4}
 .tm-wrap .tm{width:max-content;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.15;color:#fafafa}
 .tm th,.tm td{padding:0;border:none;text-align:center;vertical-align:middle}
 .tm .nm{position:sticky;left:0;z-index:2;background:#101012;text-align:left;width:100px;min-width:100px;max-width:100px;padding:0 6px 0 10px;box-shadow:5px 0 8px -5px #000}
@@ -359,12 +358,20 @@ function renderTeam(){
   }
   // перерисовка после нажатия не должна сбивать прокрутку: запоминаем, где был экран
   var view=t.tab+'|'+period().from, same=t._view===view;
-  var old=same?Array.prototype.map.call(document.querySelectorAll('.tm-wrap'),function(x){ return x.scrollLeft; }):null, y=window.scrollY;
+  var old=same?Array.prototype.map.call(document.querySelectorAll('.tm-wrap'),function(x){ return [x.scrollLeft,x.scrollTop]; }):null, y=window.scrollY;
   $('root').innerHTML=html+'</main>';
   bind();
   t._view=view;
   var wraps=document.querySelectorAll('.tm-wrap');
-  if(old && old.length===wraps.length){ wraps.forEach(function(x,i){ x.scrollLeft=old[i]; }); window.scrollTo(0,y); return; }
+  // шапку с числами двигаем вслед за прокруткой рамки: sticky у ячеек таблицы на iPhone не держится
+  wraps.forEach(function(w){ var hs=w.querySelectorAll('tr:first-child>th'), tb=w.querySelector('table');
+    function pin(){ if(!hs.length||!w.isConnected) return;
+      var nav=document.querySelector('.navbar'), top=nav?nav.getBoundingClientRect().bottom:0, r=w.getBoundingClientRect(), hh=hs[0].offsetHeight;
+      var y=Math.max(0, Math.min(top-r.top, tb.offsetHeight-hh*2));
+      for(var i=0;i<hs.length;i++) hs[i].style.transform=y>0?'translateY('+y+'px)':''; }
+    w._pin=pin; pin(); });
+  if(!window._tmPin){ window._tmPin=true; window.addEventListener('scroll', function(){ document.querySelectorAll('.tm-wrap').forEach(function(w){ if(w._pin) w._pin(); }); }, {passive:true}); }
+  if(old && old.length===wraps.length){ wraps.forEach(function(x,i){ x.scrollLeft=old[i][0]; }); window.scrollTo(0,y); wraps.forEach(function(x){ x._pin(); }); return; }
   wraps.forEach(function(w){ var c=w.querySelector('.c.td'); if(c) w.scrollLeft=Math.max(0,c.parentNode.offsetLeft-150); });
 }
 function bind(){
