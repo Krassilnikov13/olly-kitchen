@@ -39,6 +39,10 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
   box-shadow:0 0 0 1px #ffffff10;padding:0 0 6px
 }
 .tm-wrap::-webkit-scrollbar{display:none}
+/* строка с числами закреплена: таблица листается внутри своей рамки, шапка дней остаётся сверху */
+.tm-wrap{max-height:calc(100dvh - 92px);overflow-y:auto}
+.tm tr:first-child>th{position:sticky;top:0;z-index:3}
+.tm tr:first-child>th.nm{left:0;z-index:4}
 .tm-wrap .tm{width:max-content;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.15;color:#fafafa}
 .tm th,.tm td{padding:0;border:none;text-align:center;vertical-align:middle}
 .tm .nm{position:sticky;left:0;z-index:2;background:#101012;text-align:left;width:100px;min-width:100px;max-width:100px;padding:0 6px 0 10px;box-shadow:5px 0 8px -5px #000}
@@ -210,7 +214,7 @@ function fmt(n){ return String(Math.round(n*100)/100).replace('.',','); }
 // ---------- данные и очередь правок (как в «Смене»: экран сразу, сервер пачкой) ----------
 var tQ=[], tBusy=false, tSeq=0;
 function T(){ if(!state.team) state.team={tab:'sched', anchor:monday(today()), month:today().slice(0,7), data:null, key:''}; return state.team; }
-function period(){ var t=T(); return t.tab==='sched' ? {from:t.anchor, to:add(t.anchor,13)} : {from:t.month+'-01', to:monthEnd(t.month)}; }
+function period(){ var t=T(); return {from:t.month+'-01', to:monthEnd(t.month)}; } // график и табель — по месяцу
 function load(){
   var t=T(), p=period(), key=p.from+'|'+p.to;
   if(t.data && t.key===key) return true;
@@ -262,10 +266,7 @@ function renderTeam(){
   var html=header({back:true, title:'График и табель'})+'<main class="tm-screen">';
   html+='<div class="seg tm-tabs"><button class="'+(t.tab==='sched'?'sel':'')+'" data-tm="tab" data-v="sched"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18M8 15h3"/></svg>График</button><button class="'+(t.tab==='tabel'?'sel':'')+'" data-tm="tab" data-v="tabel"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></svg>Табель</button></div>';
   var p=period();
-  if(t.tab==='sched'){
-    var a=pd(p.from), b=pd(p.to);
-    html+='<div class="tm-nav"><button class="chip" data-tm="prev" aria-label="Раньше">'+ic('back')+'</button><b>'+a.getDate()+' '+MON_G[a.getMonth()]+' – '+b.getDate()+' '+MON_G[b.getMonth()]+'</b><button class="chip" data-tm="next" aria-label="Позже">'+ic('chev')+'</button></div>';
-  }else{
+  {
     var mp=t.month.split('-');
     html+='<div class="tm-nav"><button class="chip" data-tm="prev" aria-label="Раньше">'+ic('back')+'</button><b>'+MON[+mp[1]-1]+' '+mp[0]+'</b><button class="chip" data-tm="next" aria-label="Позже">'+ic('chev')+'</button></div>';
   }
@@ -273,7 +274,7 @@ function renderTeam(){
   var D=t.data, td=today();
   if(t.tab==='sched'){
     if(isAdmin()) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="addp">'+ic('plus')+'Добавить сотрудника</button><button class="btn ghost small" data-tm="imp" style="margin-top:8px">Загрузить график текстом</button></div>';
-    if(mgr) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="copy"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a3 3 0 0 0-3-2H6a3 3 0 0 0-3 3v6q0 3 2 3"/></svg>Скопировать прошлые 2 недели</button></div>';
+    if(mgr) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="copy"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a3 3 0 0 0-3-2H6a3 3 0 0 0-3 3v6q0 3 2 3"/></svg>Продолжить с прошлого месяца</button></div>';
     var list=days(p.from,p.to);
     html+='<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list)+grpRows(D.crew, list.length, function(u){
       return '<tr>'+nameCell(u, mgr?'row':'')+list.map(function(d){ var s=D.sched[u.name+'|'+d]||'';
@@ -286,11 +287,13 @@ function renderTeam(){
     var all=days(p.from,p.to), h1=all.slice(0,15), h2=all.slice(15);
     var crew=D.all?D.crew:D.crew.filter(function(u){ return u.name===me().name; });
     var fines={}; (D.fines||[]).forEach(function(f){ fines[f.user]=(fines[f.user]||0)+Number(f.amount||0); });
-    var totals={}; crew.forEach(function(u){ totals[u.name]=all.reduce(function(s,d){ return s+markVal(markOf(D,u.name,d).v); },0); });
+    var sumOf=function(u,list){ return list.reduce(function(s,d){ return s+markVal(markOf(D,u,d).v); },0); };
+    var totals={}; crew.forEach(function(u){ totals[u.name]=sumOf(u.name,all); });
     var half=function(list,last){
-      return '<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list, last?'<th class="dh"><b>Дни</b>итог</th>':'')+grpRows(crew, list.length+(last?1:0), function(u){
+      return '<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list, '<th class="dh"><b>Дни</b>2 нед.</th>'+(last?'<th class="dh"><b>Всего</b>месяц</th>':''))+grpRows(crew, list.length+(last?2:1), function(u){
         return '<tr>'+nameCell(u, D.all?'person':'')+list.map(function(d){ var m=markOf(D,u.name,d), ed=mgr&&d<=td;
           return '<td><button class="c '+markCls(m.v)+(m.auto&&m.v?' auto':'')+(d===td?' td':'')+'"'+(ed?' data-tm="mark" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(markTxt(m.v))+'</button></td>'; }).join('')+
+          '<td class="tot">'+fmt(sumOf(u.name,list))+'</td>'+
           (last?'<td class="tot">'+fmt(totals[u.name])+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
     };
@@ -316,8 +319,7 @@ function bind(){
     var t=T(), a=b.getAttribute('data-tm'), u=b.getAttribute('data-u'), d=b.getAttribute('data-d');
     if(a==='tab'){ t.tab=b.getAttribute('data-v'); renderTeam(); }
     else if(a==='prev'||a==='next'){ var n=a==='prev'?-1:1;
-      if(t.tab==='sched') t.anchor=add(t.anchor,14*n);
-      else { var p=t.month.split('-'), dd=new Date(+p[0],+p[1]-1+n,1); t.month=ds(dd).slice(0,7); }
+      var pm=t.month.split('-'), dd=new Date(+pm[0],+pm[1]-1+n,1); t.month=ds(dd).slice(0,7);
       renderTeam(); }
     else if(a==='cell') shiftSheet(u,d);
     else if(a==='row') personMenu(u);
@@ -495,13 +497,13 @@ function runImport(r, staff, btn){
     var c=Promise.resolve(); for(var i=0;i<ops.length;i+=300) (function(part){ c=c.then(function(){ return api('teamOps',{from:r.start,to:r.start,ops:part}); }); })(ops.slice(i,i+300));
     return c.then(function(){ return ops.length; });
   }).then(function(n){
-    closeSheet(); var t=T(); t.tab='sched'; t.anchor=monday(add(r.start,1)); t.data=null; t.key=''; state.staff=null; if(typeof loginState!=='undefined') loginState.users=null;
+    closeSheet(); var t=T(); t.tab='sched'; t.month=add(r.start,1).slice(0,7); t.data=null; t.key=''; state.staff=null; if(typeof loginState!=='undefined') loginState.users=null;
     renderTeam(); toast('Загружено смен: '+n);
     if(made.length) setTimeout(function(){ sheet('<div class="tm-panel"><h2>Новые сотрудники</h2><div class="sub2">Запиши PIN и раздай. Поменять можно в «Сотрудниках».</div><div style="white-space:pre-line;font-size:15px;line-height:1.7;margin:12px 0">'+esc(made.join('\n'))+'</div><div class="actions"><button class="btn primary" data-x>Понятно</button></div></div>', function(ov){ ov.querySelector('[data-x]').onclick=closeSheet; }); }, 400);
   }).catch(function(e){ btn.disabled=false; btn.textContent='Загрузить'; toast(e.message); });
 }
 function cycleSheet(u){
-  var D=T().data, me_=D.crew.filter(function(x){return x.name===u;})[0]||{}, f={shift:(D.shifts||[])[0], on:me_.team==='ХЦ'?4:5, off:2, from:T().anchor, weeks:4};
+  var D=T().data, me_=D.crew.filter(function(x){return x.name===u;})[0]||{}, f={shift:(D.shifts||[])[0], on:me_.team==='ХЦ'?4:5, off:2, from:(today().slice(0,7)===T().month?today():T().month+'-01'), weeks:4};
   function body(){
     return '<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">Заполнить график по циклу</div>'+
       '<div class="field"><label>Смена</label><div class="tm-chips">'+(D.shifts||[]).map(function(s){ return '<button data-s="'+esc(s)+'" class="'+(s===f.shift?'sel':'')+'">'+esc(shortShift(s))+'</button>'; }).join('')+'</div></div>'+
@@ -527,13 +529,14 @@ function cycleSheet(u){
   sheet(body(), bindS);
 }
 function copyPrev(){
-  var t=T(), p=period(), from=add(p.from,-14), to=add(p.from,-1);
+  var t=T(), p=period(), from=add(p.from,-14), to=add(p.from,-1), len=days(p.from,p.to).length;
   toast('Копирую…');
   api('getTeam',{from:from,to:to}).then(function(r){
     var D=t.data, n=0;
-    D.crew.forEach(function(u){ for(var i=0;i<14;i++){ var src=r.sched[u.name+'|'+add(from,i)], d=add(p.from,i);
+    // повторяем последние 2 недели прошлого месяца на весь месяц
+    D.crew.forEach(function(u){ for(var i=0;i<len;i++){ var src=r.sched[u.name+'|'+add(from,i%14)], d=add(p.from,i);
       if(src && !D.sched[u.name+'|'+d]){ D.sched[u.name+'|'+d]=src; tQ.push({a:'sched',date:d,user:u.name,shift:src}); n++; } } });
-    if(n){ tSeq++; flush(); renderTeam(); toast('Скопировано смен: '+n+' (заполненные дни не трогал)'); } else toast('Нечего копировать: прошлые 2 недели пустые или всё уже заполнено');
+    if(n){ tSeq++; flush(); renderTeam(); toast('Скопировано смен: '+n+' (заполненные дни не трогал)'); } else toast('Нечего копировать: конец прошлого месяца пустой или всё уже заполнено');
   }).catch(function(e){ toast(e.message); });
 }
 function markSheet(u,d){
