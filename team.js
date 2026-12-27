@@ -39,6 +39,9 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
   box-shadow:0 0 0 1px #ffffff10;padding:0 0 6px
 }
 .tm-wrap::-webkit-scrollbar{display:none}
+.tm-more{display:flex;justify-content:flex-end;margin:-2px 2px 8px}
+.tm-more button{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border:0;border-radius:16px;background:#1b1b1e;color:#b4b4be;font:600 13px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.tm-more button span{letter-spacing:1px;font-size:10px;color:#8a8a94}
 /* строка с числами закреплена: таблица листается внутри своей рамки, шапка дней остаётся сверху */
 .tm tr:first-child>th{position:relative;z-index:3;will-change:transform}
 .tm tr:first-child>th.nm{position:sticky;left:0;z-index:4}
@@ -325,8 +328,7 @@ function renderTeam(){
   if(!load()){ $('root').innerHTML=html+'<div class="loading">Загрузка…</div></main>'; bind(); return; }
   var D=t.data, td=today();
   if(t.tab==='sched'){
-    if(isAdmin()) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="addp">'+ic('plus')+'Добавить сотрудника</button><button class="btn ghost small" data-tm="imp" style="margin-top:8px">Загрузить график текстом</button></div>';
-    if(mgr) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="copy"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a3 3 0 0 0-3-2H6a3 3 0 0 0-3 3v6q0 3 2 3"/></svg>Продолжить с прошлого месяца</button></div>';
+    if(mgr) html+='<div class="tm-more"><button data-tm="more" aria-label="Действия с графиком"><span>•••</span>Действия</button></div>';
     var list=days(p.from,p.to);
     html+='<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list)+grpRows(D.crew, list.length, function(u){
       return '<tr>'+nameCell(u, mgr?'row':'')+list.map(function(d){ var s=D.sched[u.name+'|'+d]||'';
@@ -388,6 +390,7 @@ function bind(){
     else if(a==='mark') markSheet(u,d);
     else if(a==='person') personSheet(u);
     else if(a==='copy') copyPrev();
+    else if(a==='more') moreSheet();
     else if(a==='xlsx') exportXlsx();
   }; });
 }
@@ -404,6 +407,17 @@ function shiftSheet(u,d){
     ov.querySelectorAll('[data-s]').forEach(function(x){ x.onclick=function(){ closeSheet(); setSched(u,d,x.getAttribute('data-s')); renderTeam(); }; });
     ov.querySelector('#tm_ownOk').onclick=function(){ var v=Core.shiftOk_(ov.querySelector('#tm_own').value); if(!v){ toast('Пиши так: 9:00-21:00'); return; } closeSheet(); setSched(u,d,v); renderTeam(); };
     var c=ov.querySelector('#tm_clr'); if(c) c.onclick=function(){ closeSheet(); setSched(u,d,''); renderTeam(); };
+  });
+}
+function moreSheet(){
+  var adm=isAdmin();
+  sheet('<div class="tm-panel"><h2>Действия</h2><div class="sub2">'+esc(MON[+T().month.split('-')[1]-1])+'</div><div class="tm-menu">'+
+    '<button class="btn ghost" data-a="copy">Продолжить с прошлого месяца</button>'+
+    (adm?'<button class="btn ghost" data-a="addp">Добавить сотрудника</button><button class="btn ghost" data-a="imp">Загрузить график текстом</button>':'')+
+    '</div><div class="actions"><button class="btn ghost" data-x>Закрыть</button></div></div>', function(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelectorAll('[data-a]').forEach(function(b){ b.onclick=function(){ var a=b.getAttribute('data-a'); closeSheet();
+      if(a==='copy') copyPrev(); else if(a==='addp') addPersonSheet(); else if(a==='imp') importSheet(); }; });
   });
 }
 function crewOf(u){ return (T().data.crew||[]).filter(function(x){ return x.name===u; })[0]||{name:u}; }
