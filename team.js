@@ -219,6 +219,13 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-panel .tm-chips [data-mk="бол"] small{color:#ffacb3}
 .tm-panel .tm-chips button{padding-inline:3px;overflow-wrap:anywhere}
 .tm-panel .tm-chips [data-g]{font-size:14px}
+/* широкий экран (Mac, планшет): таблица на всю ширину рамки, клетки растягиваются */
+@media(min-width:760px){
+.tm-wrap .tm{width:100%;min-width:max-content}
+.tm .dh,.tm .tot,.tm tr:not(.grp)>td:not(.nm){max-width:none;width:auto}
+.tm .nm{width:150px;min-width:150px;max-width:150px}
+.tm tr:not(.grp)>td:not(.nm) .c{width:calc(100% - 2px);max-width:96px;margin:0 auto}
+}
 @media(max-width:370px){
 .tm-panel .tm-chips [data-s],.tm-panel .tm-chips [data-g]{font-size:12px}
 .tm-panel .tm-chips [data-s="бол"]{font-size:11px}
