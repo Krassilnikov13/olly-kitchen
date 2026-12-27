@@ -71,7 +71,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
   color:rgb(var(--band));font-size:11.5px;font-weight:700;
   line-height:1.2;letter-spacing:.065em;text-transform:uppercase;
 }
-.tm .grp span[data-group="Шеф"]{--band:255,146,71}
+.tm .grp span[data-group="Шеф"]{--band:128,230,204}
 .tm .grp span[data-group="Су-шеф"]{--band:208,174,255}
 .tm .grp span[data-group="ГЦ"]{--band:255,126,110}
 .tm .grp span[data-group="ХЦ"]{--band:108,209,255}
