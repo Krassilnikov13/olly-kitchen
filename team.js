@@ -40,7 +40,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 }
 .tm-wrap::-webkit-scrollbar{display:none}
 /* строка с числами закреплена: таблица листается внутри своей рамки, шапка дней остаётся сверху */
-.tm-wrap{max-height:calc(100dvh - 92px);overflow-y:auto}
+.tm-wrap{--nav:calc(62px + env(safe-area-inset-top));position:sticky;top:var(--nav);max-height:calc(100dvh - var(--nav) - 10px);overflow-y:auto}
 .tm tr:first-child>th{position:sticky;top:0;z-index:3}
 .tm tr:first-child>th.nm{left:0;z-index:4}
 .tm-wrap .tm{width:max-content;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12px;line-height:1.15;color:#fafafa}
