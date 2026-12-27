@@ -277,10 +277,15 @@ function renderTeam(){
     if(mgr) html+='<div class="edit-info">Табель сам ставит «+» по графику. Поправь, если было иначе: нажми на клетку. Нажми на имя — штрафы.</div>';
     if(D.all) html+='<button class="btn primary" data-tm="xlsx" style="width:100%;margin-top:14px">'+ic('log')+'Выгрузить табель в Excel</button>';
   }
+  // перерисовка после нажатия не должна сбивать прокрутку: запоминаем, где был экран
+  var view=t.tab+'|'+period().from, same=t._view===view;
+  var old=same?Array.prototype.map.call(document.querySelectorAll('.tm-wrap'),function(x){ return x.scrollLeft; }):null, y=window.scrollY;
   $('root').innerHTML=html+'</main>';
   bind();
-  var w=document.querySelector('.tm-wrap'), c=w&&w.querySelector('.c.td');
-  if(c && t.tab==='sched') w.scrollLeft=Math.max(0,c.parentNode.offsetLeft-150);
+  t._view=view;
+  var wraps=document.querySelectorAll('.tm-wrap');
+  if(old && old.length===wraps.length){ wraps.forEach(function(x,i){ x.scrollLeft=old[i]; }); window.scrollTo(0,y); return; }
+  wraps.forEach(function(w){ var c=w.querySelector('.c.td'); if(c) w.scrollLeft=Math.max(0,c.parentNode.offsetLeft-150); });
 }
 function bind(){
   document.querySelectorAll('[data-tm]').forEach(function(b){ b.onclick=function(){
