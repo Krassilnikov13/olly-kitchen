@@ -733,6 +733,7 @@
 <script src="core.js"></script>
 <script src="lab.js"></script>
 <script src="lab-ui.js"></script>
+<script src="team.js"></script>
 <script>
 /* =====================================================================
    НАСТРОЙКА
@@ -878,7 +879,7 @@ var Demo = (function(){
         return dr;
       case 'applyAct': return Core.applyAct(db, user, p);
       case 'iikoReport': return Core.iikoReport(db, user);
-      case 'getShift': case 'checkTask': case 'uncheckTask': case 'saveTasks': case 'addPrep': case 'setPrep': case 'shiftOps': case 'fillGuest': return Core[action](db, user, p);
+      case 'getShift': case 'checkTask': case 'uncheckTask': case 'saveTasks': case 'addPrep': case 'setPrep': case 'getTeam': case 'teamOps': case 'shiftOps': case 'fillGuest': return Core[action](db, user, p);
       case 'getTasks': return user && user.role==='admin' ? {tasks:Core.tasksAll(db)} : {error:'forbidden',message:'Нет доступа'};
       case 'iikoMark': return Core.iikoMark(db, user, p);
     }
@@ -940,7 +941,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='27.12 · смена без задержек';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='27.12 · график и табель';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -992,6 +993,7 @@ function route(){
   if(parts[0]==='iiko') return {view:'iiko'};
   if(parts[0]==='shift') return {view:'shift'};
   if(parts[0]==='tasks') return {view:'tasks'};
+  if(parts[0]==='team') return {view:'team'};
   if(parts[0]==='views') return {view:'views'};
   if(parts[0]==='staff') return {view:'staff'};
   if(parts[0]==='import') return {view:'import'};
@@ -1390,7 +1392,7 @@ function renderProfile(){
     '<div class="me-note">'+(!ready ? 'Загружаю техкарты…' : canEdit() ? (empty ? 'Без состава: '+empty+' '+plural(empty,'блюдо','блюда','блюд') : 'У всех блюд есть состав')+'<br><b class="ok-mark">✓</b> Заполнено полностью: '+readyN+' из '+total.length+' карт' : 'Роль: '+esc(roleName(u.role)))+'</div>'+
     '<span class="olly-rings" aria-hidden="true"></span></div>';
   html+=pdfPanel();
-  if(isBooks())html+='<div class="menu-group"><button data-m="iiko">'+ic('log')+'<span class="lbl">Зачистки для iiko</span>'+ic('chev')+'</button></div>';
+  if(isBooks())html+='<div class="menu-group"><button data-m="iiko">'+ic('log')+'<span class="lbl">Зачистки для iiko</span>'+ic('chev')+'</button><button data-m="team">'+ic('team')+'<span class="lbl">Табель поваров</span>'+ic('chev')+'</button></div>';
   if(canEdit())html+='<div class="menu-group"><button id="servicePreview">'+ic('eye')+'<span class="lbl">Меню глазами официанта</span>'+ic('chev')+'</button></div>';
   if(canEdit()){
     var trash = (state.index||[]).filter(function(c){ return c.deleted; }).length;
@@ -1584,7 +1586,7 @@ function loadStaff(){
   return api('listStaff').then(function(r){ state.staff=r; render(); }).catch(function(e){ if(e.message!=='auth') toast(e.message); });
 }
 function staffRow(u, i){
-  var sub = esc(roleName(u.role));
+  var sub = esc(roleName(u.role))+(u.post?' · '+esc(u.post):'');
   if(u.name===state.staff.me) sub += ' · это ты';
   if(!u.hasPin) sub += ' · <span class="warn">нет PIN, не может войти</span>';
   if(!u.active) sub += ' · <span class="del">доступ закрыт</span>';
@@ -1604,7 +1606,7 @@ function renderStaff(){
 }
 function staffSheet(u){
   var isNew = !u, self = !!u && u.name===state.staff.me;
-  var f = {name: u?u.name:'', role: u?u.role:'cook', pin:'', active: u?u.active:true};
+  var f = {name: u?u.name:'', role: u?u.role:'cook', pin:'', active: u?u.active:true, post: u?u.post||'':'', team: u&&u.team?u.team:''};
   function body(){
     var h = '<h2>'+(isNew?'Новый сотрудник':esc(u.name))+'</h2>';
     h += '<div class="field"><label>Имя</label><input type="text" id="sfName" maxlength="40" autocomplete="off" placeholder="Например, Айдос" value="'+esc(f.name)+'"></div>';
@@ -1613,6 +1615,11 @@ function staffSheet(u){
       return '<button type="button" data-role="'+r[0]+'" class="'+(f.role===r[0]?'sel':'')+'"'+(dis?' disabled':'')+'>'+r[1]+'</button>';
     }).join('')+'</div><div class="role-hint">'+esc(ROLE_HINT[f.role])+(self?' · свою роль поменять нельзя':'')+'</div></div>';
     h += '<div class="field"><label>'+(isNew?'PIN для входа':'Новый PIN')+'</label><input type="text" id="sfPin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="'+(isNew?'4–8 цифр':(u.hasPin?'пусто — оставить прежний':'4–8 цифр, сейчас PIN нет'))+'" value="'+esc(f.pin)+'"></div>';
+    if(f.role==='admin'||f.role==='sous'||f.role==='cook'){
+      var dt={admin:'Шеф',sous:'Су-шеф',cook:'ГЦ'}[f.role], tm=f.team||dt;
+      h += '<div class="field"><label>Должность (для графика и табеля)</label><input type="text" id="sfPost" maxlength="40" placeholder="Например, Повар гц, Бригадир" value="'+esc(f.post)+'"></div>';
+      h += '<div class="field"><label>В графике</label><div class="seg">'+[['Шеф','Шеф'],['Су-шеф','Су-шеф'],['ГЦ','ГЦ'],['ХЦ','ХЦ'],['Помощник','Помощник'],['нет','Не в графике']].map(function(x){ return '<button type="button" data-team="'+x[0]+'" class="'+(tm===x[0]?'sel':'')+'">'+x[1]+'</button>'; }).join('')+'</div></div>';
+    }
     h += '<div class="login-err" id="sfErr"></div>';
     h += '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" data-save>'+(isNew?'Добавить':'Сохранить')+'</button></div>';
     if(!isNew && !self) h += '<button class="btn '+(f.active?'danger':'ghost')+'" data-toggle style="width:100%;margin-top:10px">'+(f.active?'Закрыть доступ':'Вернуть доступ')+'</button>';
@@ -1623,6 +1630,8 @@ function staffSheet(u){
     nm.oninput = function(){ f.name = nm.value; };
     pn.oninput = function(){ pn.value = pn.value.replace(/\D/g,'').slice(0,8); f.pin = pn.value; };
     ov.querySelectorAll('[data-role]').forEach(function(b){ b.onclick = function(){ f.role = b.getAttribute('data-role'); redraw(); }; });
+    var sp = ov.querySelector('#sfPost'); if(sp) sp.oninput = function(){ f.post = sp.value; };
+    ov.querySelectorAll('[data-team]').forEach(function(b){ b.onclick = function(){ f.team = b.getAttribute('data-team'); redraw(); }; });
     ov.querySelector('[data-x]').onclick = closeSheet;
     ov.querySelector('[data-save]').onclick = function(){ submit(f.active); };
     var tg = ov.querySelector('[data-toggle]');
@@ -1639,7 +1648,7 @@ function staffSheet(u){
     if(isNew && !f.pin) return err('Придумай PIN');
     if(f.pin && !/^\d{4,8}$/.test(f.pin)) return err('PIN — от 4 до 8 цифр');
     var btn = $('ov') && $('ov').querySelector('[data-save]'); if(btn){ btn.disabled=true; btn.textContent='Сохраняю…'; }
-    api('saveStaff', {orig: isNew?'':u.name, name:f.name.trim(), role:f.role, pin:f.pin, active:active}).then(function(r){
+    api('saveStaff', {orig: isNew?'':u.name, name:f.name.trim(), role:f.role, pin:f.pin, active:active, post:f.post.trim(), team:f.team}).then(function(r){
       closeSheet();
       if(r.relogin){ toast('Данные входа изменены — войди заново'); logout(); return; }
       toast(r.unchanged ? 'Без изменений' : isNew ? 'Добавлен: '+f.name.trim()+' · PIN '+f.pin : active ? 'Сохранено' : 'Доступ закрыт');
@@ -2229,6 +2238,7 @@ function profileAction(m){
   else if(m==='log'){ state.log=null; go('#/log'); }
   else if(m==='iiko'){ state.iiko=null; go('#/iiko'); }
   else if(m==='guest') guestFillSheet();
+  else if(m==='team') go('#/team');
   else if(m==='views'){ state.views=null; go('#/views'); }
   else if(m==='staff'){ state.staff=null; go('#/staff'); }
   else if(m==='import'){ imp={data:null, file:'', preview:null, busy:false, done:null, error:''}; go('#/import'); }
@@ -2295,7 +2305,7 @@ function renderShift(){
   if(!state.shiftDate || state.shiftDate>todayStr()) state.shiftDate=todayStr();
   var edit=canEdit(), d=state.shiftDate, today=d===todayStr();
   var html=pageHead('Смена', edit?'Чек-лист и заготовки':'Мой план заготовок')+'<main>'+
-    '<div class="day-nav"><button class="chip" data-sh="prev" aria-label="Предыдущий день">'+ic('back')+'</button><b>'+esc(dayLabel(d))+'</b><button class="chip" data-sh="next" aria-label="Следующий день"'+(today?' disabled':'')+'>'+ic('chev')+'</button></div>';
+    teamEntryHtml()+'<div class="day-nav"><button class="chip" data-sh="prev" aria-label="Предыдущий день">'+ic('back')+'</button><b>'+esc(dayLabel(d))+'</b><button class="chip" data-sh="next" aria-label="Следующий день"'+(today?' disabled':'')+'>'+ic('chev')+'</button></div>';
   if(!state.shift || state.shift.date!==d){
     $('root').innerHTML=html+'<div class="loading">Загрузка…</div></main>'+tabbar('shift'); bindShiftNav();
     api('getShift',{date:d}).then(function(r){ state.shift=r; if(route().view==='shift') renderShift(); }).catch(function(e){ toast(e.message); });
@@ -2366,6 +2376,7 @@ function bindShiftNav(){
     else if(k==='rm'){ var y=state.shift.prep.filter(function(z){return z.id===v;})[0]; if(y) confirmSheet('Убрать из плана?', esc(y.name), 'Убрать', true, function(){ state.shift.prep=state.shift.prep.filter(function(x){return x.id!==v;}); renderShift(); shiftApi('setPrep',{id:v,remove:true}); }); }
     else if(k==='add') prepSheet();
     else if(k==='tasks'){ state.tasksEdit=null; go('#/tasks'); }
+    else if(k==='team'){ go('#/team'); }
   }; });
 }
 function brakSheet(taskId){
@@ -2612,6 +2623,7 @@ function render(){
   else if(r.view==='iiko' && (canEdit()||isBooks())) renderIiko();
   else if(r.view==='shift' && onShiftRole()) renderShift();
   else if(r.view==='tasks' && isAdmin()) renderTasks();
+  else if(r.view==='team' && (onShiftRole()||isBooks())) renderTeam();
   else if(r.view==='views' && isAdmin()) renderViews();
   else if(r.view==='staff' && isAdmin()) renderStaff();
   else if(r.view==='import' && isAdmin()) renderImport();

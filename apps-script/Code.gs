@@ -84,8 +84,9 @@ function handleApi_(action, payload, token) {
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'iikoReport') result = Core.iikoReport(db, user);
       else if (action === 'getShift') result = Core.getShift(db, user, payload);
+      else if (action === 'getTeam') result = Core.getTeam(db, user, payload);
       else if (action === 'getTasks') result = user && user.role === 'admin' ? { tasks: Core.tasksAll(db) } : { error: 'forbidden', message: 'Нет доступа' };
-      else if (action === 'checkTask' || action === 'uncheckTask' || action === 'saveTasks' || action === 'fillGuest' || action === 'addPrep' || action === 'setPrep' || action === 'shiftOps') result = withLock_(function () { return Core[action](db, user, payload); });
+      else if (action === 'checkTask' || action === 'uncheckTask' || action === 'saveTasks' || action === 'fillGuest' || action === 'addPrep' || action === 'setPrep' || action === 'shiftOps' || action === 'teamOps') result = withLock_(function () { return Core[action](db, user, payload); });
       else if (action === 'iikoMark') result = withLock_(function () { return Core.iikoMark(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
@@ -323,7 +324,10 @@ function saveMenu_(user,p){
 var Core = (function () {
 
   var TABLES = {
-    users: ['name', 'pin', 'role', 'active'],
+    users: ['name', 'pin', 'role', 'active', 'post', 'team'],
+    sched: ['id', 'date', 'user', 'shift'],
+    marks: ['id', 'date', 'user', 'mark', 'by', 'at'],
+    fines: ['id', 'date', 'user', 'amount', 'reason', 'by', 'at'],
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
             'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime','prep','ready'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
@@ -336,7 +340,7 @@ var Core = (function () {
     checks: ['id', 'date', 'taskId', 'title', 'user', 'time', 'note', 'ok'],
     prep: ['id', 'date', 'user', 'cardId', 'name', 'qty', 'unit', 'done', 'doneAt', 'doneBy']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko', tasks: 'Чек-лист пункты', checks: 'Чек-лист отметки', prep: 'План заготовок' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko', tasks: 'Чек-лист пункты', checks: 'Чек-лист отметки', prep: 'План заготовок', sched: 'График', marks: 'Табель', fines: 'Штрафы' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -465,7 +469,7 @@ var Core = (function () {
 
   function users(db) {
     return db.get('users').filter(function (u) { return str(u.name); }).map(function (u) {
-      return { name: str(u.name), pin: str(u.pin), role: role(u.role), active: isActive(u.active) };
+      return { name: str(u.name), pin: str(u.pin), role: role(u.role), active: isActive(u.active), post: str(u.post), team: str(u.team) };
     });
   }
   function findUser(db, name) {
@@ -492,7 +496,7 @@ var Core = (function () {
     if (!user || user.role !== 'admin') return fail('forbidden', 'Только для шефа');
     var order = { admin: 0, sous: 1, cook: 2, waiter: 3 };
     var list = users(db).map(function (u) {
-      return { name: u.name, role: u.role, active: u.active, hasPin: !!u.pin };
+      return { name: u.name, role: u.role, active: u.active, hasPin: !!u.pin, post: u.post, team: u.team || defTeam_(u.role) };
     });
     list.sort(function (a, b) {
       if (a.active !== b.active) return a.active ? -1 : 1;
@@ -523,13 +527,14 @@ var Core = (function () {
     for (var j = 0; j < rows.length; j++) {
       if (j !== at && low(rows[j].name) === low(name)) return fail('dup', 'Сотрудник «' + str(rows[j].name) + '» уже есть');
     }
+    var post = str(p.post).slice(0, 40), team = TEAMS.indexOf(str(p.team)) >= 0 ? str(p.team) : '';
     var self = orig && orig === user.name;
     if (self && newRole !== 'admin') return fail('bad', 'Себе роль шефа убрать нельзя');
     if (self && !active) return fail('bad', 'Себе доступ закрыть нельзя');
 
     var details = [];
     if (at < 0) {
-      rows.push({ name: name, pin: pin, role: ROLE_WORD[newRole], active: active ? 'да' : 'нет' });
+      rows.push({ name: name, pin: pin, role: ROLE_WORD[newRole], active: active ? 'да' : 'нет', post: post, team: team });
       details.push('роль: ' + ROLE_HUMAN[newRole]);
     } else {
       var r = rows[at], oldRole = role(r.role), oldActive = isActive(r.active);
@@ -537,8 +542,14 @@ var Core = (function () {
       if (oldRole !== newRole) details.push('роль: ' + ROLE_HUMAN[oldRole] + ' → ' + ROLE_HUMAN[newRole]);
       if (pin && pin !== str(r.pin)) details.push('PIN сменён');
       if (oldActive !== active) details.push(active ? 'доступ открыт' : 'доступ закрыт');
+      if (p.post !== undefined && str(r.post) !== post) details.push('должность: ' + (post || '—'));
+      if (p.team !== undefined && str(r.team) !== team) details.push('в графике: ' + (team || 'по роли'));
       if (!details.length) return { ok: true, unchanged: true };
+      if (str(r.name) !== name) ['sched', 'marks', 'fines'].forEach(function (t) { // имя сменили — график и табель переезжают с ним
+        var a = db.get(t), ch = false; a.forEach(function (x) { if (str(x.user) === str(r.name)) { x.user = name; ch = true; } }); if (ch) db.set(t, a); });
       r.name = name; r.role = ROLE_WORD[newRole]; r.active = active ? 'да' : 'нет';
+      if (p.post !== undefined) r.post = post;
+      if (p.team !== undefined) r.team = team;
       if (pin) r.pin = pin;
     }
     db.set('users', rows);
@@ -749,6 +760,77 @@ var Core = (function () {
     var it = { id: cliId_(p.id, 'p'), date: d, user: user.name, cardId: cid, name: name, qty: num(p.qty), unit: UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : (num(p.qty) !== '' ? 'г' : ''), done: '', doneAt: '', doneBy: '' };
     db.add('prep', it);
     return { ok: true, id: it.id };
+  }
+  // ---------- ГРАФИК И ТАБЕЛЬ ----------
+  // группы в графике (порядок строк); «нет» — человек не попадает в график и табель
+  var TEAMS = ['Шеф', 'Су-шеф', 'ГЦ', 'ХЦ', 'Помощник', 'нет'];
+  var SHIFTS = ['7:00-19:00', '12:00-00:00', '10:00-22:00', '10:00-19:00', '21:00-04:00', '7:00-00:00'];
+  function defTeam_(r) { return r === 'admin' ? 'Шеф' : r === 'sous' ? 'Су-шеф' : r === 'cook' ? 'ГЦ' : 'нет'; }
+  function crew_(db) {
+    return users(db).filter(function (u) { return u.active && (u.role === 'admin' || u.role === 'sous' || u.role === 'cook'); })
+      .map(function (u) { return { name: u.name, post: u.post, team: u.team || defTeam_(u.role) }; })
+      .filter(function (u) { return u.team !== 'нет'; })
+      .sort(function (a, b) { var d = TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team); return d || a.name.localeCompare(b.name, 'ru'); });
+  }
+  function shiftOk_(v) {
+    v = str(v).replace(/\s+/g, '').replace(/[–—]/g, '-');
+    if (v === 'вых' || v === '') return v;
+    var m = /^(\d{1,2}):?(\d{2})?-(\d{1,2}):?(\d{2})?$/.exec(v);
+    if (!m || +m[1] > 24 || +m[3] > 24) return null;
+    return (+m[1]) + ':' + (m[2] || '00') + '-' + ('0' + (+m[3])).slice(-2) + ':' + (m[4] || '00'); // как в твоём графике: 7:00-19:00, 12:00-00:00
+  }
+  function markOk_(v) {
+    v = str(v).replace(',', '.').replace('−', '-');
+    if (v === '' || v === '+' || v === '++' || v === '-') return v;
+    var n = Number(v); return isFinite(n) && n > 0 && n <= 3 ? String(Math.round(n * 100) / 100) : null;
+  }
+  function getTeam(db, user, p) {
+    var books = !!user && user.role === 'accountant';
+    if (!onShift(user) && !books) return fail('forbidden', 'Нет доступа');
+    p = p || {};
+    var from = day_(p.from), to = day_(p.to); if (!from || !to || to < from) return fail('bad', 'Нет периода');
+    var edit = canEdit(user), all = edit || books;
+    var inR = function (x) { var d = dk_(x.date); return d >= from && d <= to; };
+    var sched = {}, marks = {};
+    db.get('sched').forEach(function (x) { if (inR(x)) sched[str(x.user) + '|' + dk_(x.date)] = str(x.shift); });
+    db.get('marks').forEach(function (x) { if (inR(x) && (all || str(x.user) === user.name)) marks[str(x.user) + '|' + dk_(x.date)] = str(x.mark); });
+    var fines = all ? db.get('fines').filter(inR).map(function (x) { return { id: str(x.id), date: dk_(x.date), user: str(x.user), amount: num(x.amount), reason: str(x.reason), by: str(x.by) }; }) : [];
+    return { from: from, to: to, crew: crew_(db), sched: sched, marks: marks, fines: fines, edit: edit, all: all, shifts: SHIFTS, teams: TEAMS };
+  }
+  function upsert_(db, t, field, items, check) {
+    var a = db.get(t), idx = {}, ch = false, bad = 0;
+    a.forEach(function (x, i) { idx[str(x.user) + '|' + dk_(x.date)] = i; });
+    items.forEach(function (it) {
+      var d = day_(it.date), u = str(it.user), v = check(it[field]);
+      if (!d || !u || v === null) { bad++; return; }
+      var k = u + '|' + d, i = idx[k];
+      if (v === '') { if (i !== undefined) { a[i] = null; delete idx[k]; ch = true; } return; }
+      if (i !== undefined) { if (str(a[i][field]) !== v) { a[i][field] = v; a[i].at = nowIso(); ch = true; } return; }
+      var o = { id: newId(t.charAt(0)), date: d, user: u, at: nowIso() }; o[field] = v; a.push(o); idx[k] = a.length - 1; ch = true;
+    });
+    if (ch) db.set(t, a.filter(Boolean));
+    return bad;
+  }
+  // пачка правок графика/табеля + свежие данные периода в ответе
+  function teamOps(db, user, p) {
+    if (!canEdit(user)) return fail('forbidden', 'График и табель правят шеф и су-шефы');
+    p = p || {};
+    var sch = [], mk = [], errors = [];
+    ((p.ops) || []).slice(0, 400).forEach(function (o) {
+      if (!o) return;
+      if (o.a === 'sched') sch.push(o);
+      else if (o.a === 'mark') mk.push(o);
+      else if (o.a === 'fine') {
+        var d = day_(o.date), am = num(o.amount);
+        if (!d || !str(o.user) || !(am > 0)) { errors.push('Штраф: впиши сумму'); return; }
+        db.add('fines', { id: newId('f'), date: d, user: str(o.user), amount: am, reason: str(o.reason).slice(0, 200), by: user.name, at: nowIso() });
+      } else if (o.a === 'unfine') {
+        var f = db.get('fines'); var left = f.filter(function (x) { return str(x.id) !== str(o.id); }); if (left.length !== f.length) db.set('fines', left);
+      }
+    });
+    if (sch.length && upsert_(db, 'sched', 'shift', sch, shiftOk_)) errors.push('Не понял время смены. Пиши так: 7:00-19:00');
+    if (mk.length) { mk.forEach(function (m) { m.by = user.name; }); if (upsert_(db, 'marks', 'mark', mk, markOk_)) errors.push('Отметка: +, ++, − или доля смены (0,5)'); }
+    var r = getTeam(db, user, p); r.errors = errors; return r;
   }
   // пачка действий со «Смены» одним запросом + свежая смена в ответе
   function shiftOps(db, user, p) {
@@ -1282,7 +1364,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, fillGuest: fillGuest, guestFromRows: guestFromRows, addPrep: addPrep, setPrep: setPrep, shiftOps: shiftOps, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, fillGuest: fillGuest, guestFromRows: guestFromRows, addPrep: addPrep, setPrep: setPrep, shiftOps: shiftOps, getTeam: getTeam, teamOps: teamOps, shiftOk_: shiftOk_, markOk_: markOk_, TEAMS: TEAMS, SHIFTS: SHIFTS, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };

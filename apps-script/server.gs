@@ -82,8 +82,9 @@ function handleApi_(action, payload, token) {
       else if (action === 'applyAct') result = withLock_(function () { return Core.applyAct(db, user, payload); });
       else if (action === 'iikoReport') result = Core.iikoReport(db, user);
       else if (action === 'getShift') result = Core.getShift(db, user, payload);
+      else if (action === 'getTeam') result = Core.getTeam(db, user, payload);
       else if (action === 'getTasks') result = user && user.role === 'admin' ? { tasks: Core.tasksAll(db) } : { error: 'forbidden', message: 'Нет доступа' };
-      else if (action === 'checkTask' || action === 'uncheckTask' || action === 'saveTasks' || action === 'fillGuest' || action === 'addPrep' || action === 'setPrep' || action === 'shiftOps') result = withLock_(function () { return Core[action](db, user, payload); });
+      else if (action === 'checkTask' || action === 'uncheckTask' || action === 'saveTasks' || action === 'fillGuest' || action === 'addPrep' || action === 'setPrep' || action === 'shiftOps' || action === 'teamOps') result = withLock_(function () { return Core[action](db, user, payload); });
       else if (action === 'iikoMark') result = withLock_(function () { return Core.iikoMark(db, user, payload); });
       else if (action === 'saveStaff') result = withLock_(function () { return Core.saveStaff(db, user, payload); });
       else result = { error: 'unknown', message: 'Неизвестное действие: ' + action };
