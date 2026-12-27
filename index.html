@@ -398,6 +398,10 @@
   .zoom-tools{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:8px}
   .zoom-tools button:nth-child(2){width:78px;border-radius:24px;font-size:15px}
   body:has(.viewer){overflow:hidden}
+  /* нижняя панель: фирменное оранжевое свечение */
+  body .tabbar{border-color:rgba(255,129,46,.38);box-shadow:inset 0 1px 1px #ffffff32,inset 0 0 18px -6px rgba(255,129,46,.35),0 0 26px -5px rgba(255,129,46,.5),0 8px 22px #0009}
+  body .tabbar button.active{box-shadow:0 0 0 1px rgba(255,129,46,.28),0 0 14px -3px rgba(255,129,46,.55)}
+  body .tabbar button.active svg.i{color:var(--accent);filter:drop-shadow(0 0 5px rgba(255,129,46,.55))}
   @media(prefers-reduced-motion:reduce){.tabbar:before{animation:none}}
   @media(prefers-reduced-transparency:reduce){.tabbar{background:#242528}}
   /* Original 3125px transparent Olly artwork. Use individual regions at their native proportions. */
@@ -729,11 +733,11 @@
 <div id="root"></div>
 <div id="shield"><img src="icon-180.png?v=rings1" alt=""></div>
 <div class="toast" id="toast"></div>
-<link rel="stylesheet" href="lab.css?v=2612272143">
-<script src="core.js?v=2612272143"></script>
-<script src="lab.js?v=2612272143"></script>
-<script src="lab-ui.js?v=2612272143"></script>
-<script src="team.js?v=2612272143"></script>
+<link rel="stylesheet" href="lab.css?v=2612272148">
+<script src="core.js?v=2612272148"></script>
+<script src="lab.js?v=2612272148"></script>
+<script src="lab-ui.js?v=2612272148"></script>
+<script src="team.js?v=2612272148"></script>
 <script>
 /* =====================================================================
    НАСТРОЙКА
@@ -941,7 +945,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='28.12 · зелёная карточка';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='28.12 · оранжевая панель';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
