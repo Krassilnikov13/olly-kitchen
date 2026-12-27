@@ -59,7 +59,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm .dh.td{color:var(--tm-accent);font-weight:700}
 .tm .dh.td b{background:var(--tm-accent);color:#170d05;border-radius:18px;line-height:24px;width:30px;margin:0 auto 1px}
 
-/* Цвет и знак привязаны к группе, даже если в табеле виден только один цех. */
+/* Цвет привязан к группе, даже если в табеле виден только один цех. */
 .tm .grp td{text-align:left;height:39px;padding:5px 0 4px}
 .tm .grp span{
   --band:180,186,200;
@@ -69,21 +69,11 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
   color:rgb(var(--band));font-size:11.5px;font-weight:700;
   line-height:1.2;letter-spacing:.065em;text-transform:uppercase;
 }
-.tm .grp span::before{
-  content:"";width:18px;height:18px;flex:none;background:currentColor;
-  -webkit-mask:var(--band-icon) center/contain no-repeat;
-  mask:var(--band-icon) center/contain no-repeat
-}
-.tm .grp span::after{
-  content:"";flex:1;height:1px;margin-left:4px;
-  background:linear-gradient(90deg,rgba(var(--band),.42),transparent)
-}
-.tm .grp span{--band:180,186,200;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%207h14M5%2012h14M5%2017h14%22/%3E%3C/svg%3E")}
-.tm .grp span[data-group="Шеф"]{--band:255,146,71;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201024%201024%22%20width%3D%221024%22%20height%3D%221024%22%3E%0A%3Ctitle%3EOlly%20plus%3C/title%3E%0A%3Cg%20transform%3D%22translate%28512%20512%29%20scale%281.11%29%20translate%28-1562.5%20-1125%29%22%20stroke%3D%22%23FF812E%22%20stroke-width%3D%2248%22%20fill%3D%22none%22%3E%0A%20%3Ccircle%20cx%3D%221437%22%20cy%3D%22921.5%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221675.5%22%20cy%3D%22915%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221801%22%20cy%3D%221117.5%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221688%22%20cy%3D%221328%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221449.5%22%20cy%3D%221335%22%20r%3D%22176.5%22/%3E%0A%20%3Ccircle%20cx%3D%221324%22%20cy%3D%221132%22%20r%3D%22176.5%22/%3E%0A%3C/g%3E%3C/svg%3E%0A")}
-.tm .grp span[data-group="Су-шеф"]{--band:208,174,255;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M5%2011l7-6%207%206M5%2018l7-6%207%206%22/%3E%3C/svg%3E")}
-.tm .grp span[data-group="ГЦ"]{--band:255,126,110;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202c.6%205-6.8%207.4-6.8%2013a6.8%206.8%200%200%200%2013.6%200c0-3-1.3-5.5-2.5-6.8%200%202.1-1%203.3-2%203.8%201.2-4.2-.3-7.8-2.3-10ZM9.5%2021c-1.6-3%20.8-4.8%202.3-6.3%201.6%201.8%203.9%203.8%202.6%206.3%22/%3E%3C/svg%3E")}
-.tm .grp span[data-group="ХЦ"]{--band:108,209,255;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%202v20M9%204l3%203%203-3M9%2020l3-3%203%203M3.34%207l17.32%2010M3.6%2010.6l4-1.1-1.1-4M20.4%2013.4l-4%201.1%201.1%204M3.34%2017%2020.66%207M3.6%2013.4l4%201.1-1.1%204M20.4%2010.6l-4-1.1%201.1-4%22/%3E%3C/svg%3E")}
-.tm .grp span[data-group="Помощник"]{--band:118,220,192;--band-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203Q13%2011%2021%2012Q13%2013%2012%2021Q11%2013%203%2012Q11%2011%2012%203Z%22/%3E%3C/svg%3E")}
+.tm .grp span[data-group="Шеф"]{--band:255,146,71}
+.tm .grp span[data-group="Су-шеф"]{--band:208,174,255}
+.tm .grp span[data-group="ГЦ"]{--band:255,126,110}
+.tm .grp span[data-group="ХЦ"]{--band:108,209,255}
+.tm .grp span[data-group="Помощник"]{--band:118,220,192}
 .tm tr:not(.grp)>td{height:48px}
 .tm .c{
   appearance:none;display:flex;align-items:center;justify-content:center;width:46px;height:44px;
@@ -166,6 +156,69 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-entry b{display:block;font-size:16px}.tm-entry small{display:block;color:var(--tm-soft);font-size:13px;margin-top:2px}
 .tm-entry .tm-today{margin-left:auto;font-size:13px;font-weight:650;color:var(--tm-accent);text-align:right}
 @keyframes tm-rise{from{opacity:.6;transform:translateY(14px)}to{opacity:1;transform:none}}
+.tm-screen .tm-tabs{background:#18181b;border-radius:17px;padding:3px}
+.tm-screen .tm-tabs button{border-radius:14px;font-size:15px}
+.tm-nav{margin:8px 0}
+.tm-nav b{font-size:19px}
+.tm-nav .chip{background:radial-gradient(circle,#1d1d20 56%,transparent 59%);color:#fafafa}
+.tm-tools{margin-bottom:11px}
+.tm-tools .btn[data-tm]{color:#ff994f;background:#21170f;border:0;border-radius:15px;font-weight:550}
+.tm-wrap{background:#101012;box-shadow:none;border-radius:20px;padding-bottom:0}
+.tm .nm{box-shadow:none}
+.tm .nm b{font-size:14px;letter-spacing:-.025em;font-weight:620}
+.tm .nm small{margin-top:2px;color:#a2a2ac}
+.tm .grp td{height:34px;padding:0}
+.tm .grp span{min-height:34px;width:245px;letter-spacing:.07em;font-size:11px;line-height:14px;background:radial-gradient(ellipse 98% 95% at 0% 50%,rgba(var(--band),.205),transparent 100%)}
+.tm tr:not(.grp)>td{height:47px}
+.tm .c{box-shadow:none;font-size:13px;border-radius:12px;height:43px;background:var(--tile,#1b1b1e)}
+.tm .s1,.tm-panel .tm-chips .s1{--tile:#302511}.tm .s2,.tm-panel .tm-chips .s2{--tile:#1d2440}.tm .s3,.tm-panel .tm-chips .s3{--tile:#0f3029}.tm .s4,.tm-panel .tm-chips .s4{--tile:#2c1f40}.tm .s5,.tm-panel .tm-chips .s5{--tile:#3c2112}
+.tm .c.off,.tm .c.m-n{background:transparent;box-shadow:none;color:#9999a5}
+.tm .c.auto.m-n{background:transparent;border-color:#39393f}
+@supports selector(td:has(>button)){.tm .c.td{outline:0}}
+.tm .dh,.tm .tot,.tm tr:not(.grp)>td:not(.nm){padding-inline:2px}
+.tm .dh.td{background:#392519;color:#ffae73}
+.tm .dh.td b{width:26px;line-height:26px}
+.tm td:has(>.c.td){background:#392519}
+.tm .grp+tr>td:has(>.c.td){box-shadow:0 -34px #392519}
+.tm-half{margin:14px 2px 9px;font-size:15px;letter-spacing:-.02em;color:#dddde2}
+.tm-half:after{display:none}
+.tm-screen .ck-prog{position:relative;overflow:hidden;flex-direction:column;align-items:flex-start;gap:3px;background:linear-gradient(115deg,#1b1919,#292019);padding:16px 18px;color:#d1c7be;box-shadow:inset 0 0 0 1px #ffffff10}
+.tm-screen .ck-prog b{color:white;font-size:29px}
+.tm-screen .ck-prog svg{position:absolute;right:-10px;top:50%;transform:translateY(-50%);width:127px;opacity:.63}
+.tm-legend{gap:9px 12px}
+.overlay:has(.tm-panel){background:#0007;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.sheet:has(>.tm-panel){border-radius:30px 30px 0 0;background:#161618;padding:9px 17px max(24px,env(safe-area-inset-bottom))}
+.tm-panel h2{font-size:26px}
+.tm-panel .sub2{margin:3px 0 21px;font-size:15px}
+.tm-panel .tm-chips{gap:8px}
+.tm-panel .tm-chips button{border:0;background:var(--tile,#262629);color:var(--tone,#eee);border-radius:15px;min-height:55px;font-size:16px;font-variant-numeric:tabular-nums}
+.tm-panel .tm-chips [data-s="бол"],.tm-panel .tm-chips [data-s="вых"],.tm-panel .tm-chips [data-s="отп"]{font-size:13px}
+.tm-panel .tm-chips button.sel{box-shadow:inset 0 0 0 2px #ff812e;background:#382519;color:#ffac71}
+@supports selector(div:has(button)){
+.tm-panel .tm-chips [data-mk]{font-size:19px}
+.tm-panel .tm-chips [data-mk="+"]:not(.sel){background:#123526;color:#77edac}
+.tm-panel .tm-chips [data-mk="++"]:not(.sel){background:#392519;color:#ffad73}
+.tm-panel .tm-chips [data-mk="отп"],.tm-panel .tm-chips [data-mk="бол"]{grid-column:span 3;font-size:14px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px}
+.tm-panel .tm-chips [data-mk="отп"] small,.tm-panel .tm-chips [data-mk="бол"] small{display:block;margin:0;font-size:14px;font-weight:500}
+.tm-panel .tm-chips:has([data-mk]){grid-template-columns:repeat(6,1fr)}
+.tm-panel .tm-chips [data-mk]:nth-child(-n+6){grid-column:span 2}
+}
+.tm-panel .two .inp{border-radius:15px;background:#242427}
+.tm-panel .actions .btn{border-radius:24px}
+.tm-panel .tm-menu .btn{font-size:16px;min-height:54px}
+.tm-panel .tm-chips [data-mk="отп"],.tm-panel .tm-chips [data-mk="бол"]{font-size:0;gap:0}
+.tm-panel .tm-chips [data-mk="отп"] small{color:#d2b4ff}
+.tm-panel .tm-chips [data-mk="бол"] small{color:#ffacb3}
+.tm-panel .tm-chips button{padding-inline:3px;overflow-wrap:anywhere}
+.tm-panel .tm-chips [data-g]{font-size:14px}
+@media(max-width:370px){
+.tm-panel .tm-chips [data-s],.tm-panel .tm-chips [data-g]{font-size:12px}
+.tm-panel .tm-chips [data-s="бол"]{font-size:11px}
+.tm-panel .tm-chips [data-mk] small{font-size:10px}
+.tm-panel .tm-chips button{padding-inline:1px}
+.tm-screen .ck-prog svg{width:99px}
+}
+
 @media(max-width:360px){
   main.tm-screen{padding-inline:9px}
   .tm-panel .btn,.tm-chips button[data-s],.tm-tools .btn[data-tm]{font-size:13px}
@@ -297,7 +350,7 @@ function renderTeam(){
           (last?'<td class="tot">'+fmt(totals[u.name])+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
     };
-    if(!D.all && crew.length) html+='<div class="ck-prog">Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
+    if(!D.all && crew.length) html+='<div class="ck-prog"><svg aria-hidden="true" viewBox="0 0 860 800" fill="none" stroke="#FF812E" stroke-width="17"><circle cx="305" cy="196" r="176"/><circle cx="544" cy="189" r="176"/><circle cx="192" cy="406" r="176"/><circle cx="669" cy="392" r="176"/><circle cx="320" cy="615" r="176"/><circle cx="557" cy="603" r="176"/></svg>Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
     html+='<div class="tm-half">1 – 15</div>'+half(h1,false)+'<div class="tm-half">16 – '+all.length+'</div>'+half(h2,true);
     if(!crew.length) html+=emptyBox('Тебя нет в табеле','Попроси шефа добавить тебя в график');
     html+='<div class="tm-legend"><span><b style="color:#5fe08a">+</b> смена</span><span><b style="color:#ffb27a">++</b> двойная</span><span><b>−</b> не работал</span><span><b style="color:#aebdff">0,5</b> часть смены</span><span><b style="color:#d2b4ff">отп</b> отпуск</span><span><b style="color:#ff9fa6">бол</b> больничный</span><span class="tm-note">бледные — по графику, ещё не подтверждены</span></div>';
@@ -337,7 +390,7 @@ function shiftSheet(u,d){
   var D=T().data, cur=D.sched[u+'|'+d]||'', dt=pd(d);
   var opts=(D.shifts||[]).concat(['вых','отп','бол']);
   sheet('<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">'+WD[dt.getDay()]+', '+dt.getDate()+' '+MON_G[dt.getMonth()]+'</div>'+
-    '<div class="tm-chips">'+opts.map(function(s){ return '<button data-s="'+esc(s)+'" class="'+(s===cur?'sel':'')+'">'+esc(s==='вых'?'Выходной':s==='отп'?'Отпуск':s==='бол'?'Больничный':shortShift(s))+(isDouble(s)?'<small>двойная</small>':'')+'</button>'; }).join('')+'</div>'+
+    '<div class="tm-chips">'+opts.map(function(s){ return '<button data-s="'+esc(s)+'" class="'+shiftCls(s)+' '+(s===cur?'sel':'')+'">'+esc(s==='вых'?'Выходной':s==='отп'?'Отпуск':s==='бол'?'Больничный':shortShift(s))+(isDouble(s)?'<small>двойная</small>':'')+'</button>'; }).join('')+'</div>'+
     '<div class="field"><label>Своё время</label><div class="two"><input class="inp" id="tm_own" placeholder="Например, 9:00-21:00" value="'+esc(cur&&opts.indexOf(cur)<0?cur:'')+'"><button class="btn ghost" id="tm_ownOk" style="flex:0 0 auto">OK</button></div></div>'+
     '<div class="actions"><button class="btn ghost" data-x>Закрыть</button>'+(cur?'<button class="btn danger" id="tm_clr">Очистить</button>':'')+'</div></div>', function(ov){
     ov.querySelector('[data-x]').onclick=closeSheet;
