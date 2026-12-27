@@ -58,7 +58,17 @@ function handleApi_(action, payload, token) {
       else if (action === 'readMenu') result = readMenu_(payload.kind);
       else if (action === 'saveMenu') result = withLock_(function(){return saveMenu_(user,payload);});
       else if (action === 'getService') result = Core.service(db,user);
-      else if (action === 'getIndex') result = Core.index(db, user);
+      else if (action === 'getIndex') {
+        // разово: вписать «Состав для гостя» во все блюда, где он пустой (при первом входе шефа)
+        var gf = 0, pr = PropertiesService.getScriptProperties();
+        if (user && user.role === 'admin' && !pr.getProperty('guestFill_v1')) {
+          var fr = withLock_(function () { return Core.fillGuest(db, user, {}); });
+          gf = fr && fr.items ? fr.items.length : 0;
+          pr.setProperty('guestFill_v1', new Date().toISOString());
+        }
+        result = Core.index(db, user);
+        if (gf && result) result.guestFilled = gf;
+      }
       else if (action === 'getCard') result = viewLimit_(user) || Core.card(db, user, String(payload.id || ''));
       else if (action === 'saveCard') result = withLock_(function () { return Core.save(db, user, payload); });
       else if (action === 'deleteCard') result = withLock_(function () { return Core.setDeleted(db, user, String(payload.id), true); });
@@ -1017,6 +1027,8 @@ var Core = (function () {
       var value=inC[k]===undefined ? (old && old[k]) : inC[k];
       c[k]=type!=='dish'?'':(k==='special'||k==='hideService')?(value===true||value==='да'?'да':''):str(value);
     });
+    // пустой «Состав для гостя» собираем из состава техкарты
+    if (type === 'dish' && !c.guestIngredients) c.guestIngredients = guestFromRows(p.rows || []);
     var byId = {};
     cards.forEach(function (x) { byId[x.id] = x; });
     var newRows = [];

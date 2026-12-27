@@ -713,6 +713,8 @@ var Core = (function () {
       var value=inC[k]===undefined ? (old && old[k]) : inC[k];
       c[k]=type!=='dish'?'':(k==='special'||k==='hideService')?(value===true||value==='да'?'да':''):str(value);
     });
+    // пустой «Состав для гостя» собираем из состава техкарты
+    if (type === 'dish' && !c.guestIngredients) c.guestIngredients = guestFromRows(p.rows || []);
     var byId = {};
     cards.forEach(function (x) { byId[x.id] = x; });
     var newRows = [];

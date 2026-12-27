@@ -1118,6 +1118,7 @@ function restoreIndex(){
 function loadIndex(){
   state.loading = true;
   return api('getIndex').then(function(r){
+    if(r.guestFilled) setTimeout(function(){ toast('Вписал составы для официантов: '+r.guestFilled+' '+plural(r.guestFilled,'блюдо','блюда','блюд')); },2000);
     state.index = r.cards || [];
     state.ingredients = r.ingredients || [];
     state.menuOrder = r.menuOrder || [];
