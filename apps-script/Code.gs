@@ -766,22 +766,24 @@ var Core = (function () {
   var TEAMS = ['Шеф', 'Су-шеф', 'ГЦ', 'ХЦ', 'Помощник', 'нет'];
   var SHIFTS = ['7:00-19:00', '12:00-00:00', '10:00-22:00', '10:00-19:00', '21:00-04:00', '7:00-00:00'];
   function defTeam_(r) { return r === 'admin' ? 'Шеф' : r === 'sous' ? 'Су-шеф' : r === 'cook' ? 'ГЦ' : 'нет'; }
-  function crew_(db) {
-    return users(db).filter(function (u) { return u.active && (u.role === 'admin' || u.role === 'sous' || u.role === 'cook'); })
-      .map(function (u) { return { name: u.name, post: u.post, team: u.team || defTeam_(u.role) }; })
+  // keep: имена, у которых есть записи в периоде — уволенные остаются в табеле за свои месяцы
+  function crew_(db, keep) {
+    keep = keep || {};
+    return users(db).filter(function (u) { return (u.active || keep[u.name]) && (u.role === 'admin' || u.role === 'sous' || u.role === 'cook'); })
+      .map(function (u) { return { name: u.name, post: u.post, team: u.team || defTeam_(u.role), role: u.role, fired: !u.active }; })
       .filter(function (u) { return u.team !== 'нет'; })
       .sort(function (a, b) { var d = TEAMS.indexOf(a.team) - TEAMS.indexOf(b.team); return d || a.name.localeCompare(b.name, 'ru'); });
   }
   function shiftOk_(v) {
     v = str(v).replace(/\s+/g, '').replace(/[–—]/g, '-');
-    if (v === 'вых' || v === '') return v;
+    if (v === 'вых' || v === '' || v === 'отп' || v === 'бол') return v;
     var m = /^(\d{1,2}):?(\d{2})?-(\d{1,2}):?(\d{2})?$/.exec(v);
     if (!m || +m[1] > 24 || +m[3] > 24) return null;
     return (+m[1]) + ':' + (m[2] || '00') + '-' + ('0' + (+m[3])).slice(-2) + ':' + (m[4] || '00'); // как в твоём графике: 7:00-19:00, 12:00-00:00
   }
   function markOk_(v) {
     v = str(v).replace(',', '.').replace('−', '-');
-    if (v === '' || v === '+' || v === '++' || v === '-') return v;
+    if (v === '' || v === '+' || v === '++' || v === '-' || v === 'отп' || v === 'бол') return v;
     var n = Number(v); return isFinite(n) && n > 0 && n <= 3 ? String(Math.round(n * 100) / 100) : null;
   }
   function getTeam(db, user, p) {
@@ -791,11 +793,11 @@ var Core = (function () {
     var from = day_(p.from), to = day_(p.to); if (!from || !to || to < from) return fail('bad', 'Нет периода');
     var edit = canEdit(user), all = edit || books;
     var inR = function (x) { var d = dk_(x.date); return d >= from && d <= to; };
-    var sched = {}, marks = {};
-    db.get('sched').forEach(function (x) { if (inR(x)) sched[str(x.user) + '|' + dk_(x.date)] = str(x.shift); });
-    db.get('marks').forEach(function (x) { if (inR(x) && (all || str(x.user) === user.name)) marks[str(x.user) + '|' + dk_(x.date)] = str(x.mark); });
+    var sched = {}, marks = {}, keep = {};
+    db.get('sched').forEach(function (x) { if (inR(x)) { sched[str(x.user) + '|' + dk_(x.date)] = str(x.shift); keep[str(x.user)] = 1; } });
+    db.get('marks').forEach(function (x) { if (inR(x)) { keep[str(x.user)] = 1; if (all || str(x.user) === user.name) marks[str(x.user) + '|' + dk_(x.date)] = str(x.mark); } });
     var fines = all ? db.get('fines').filter(inR).map(function (x) { return { id: str(x.id), date: dk_(x.date), user: str(x.user), amount: num(x.amount), reason: str(x.reason), by: str(x.by) }; }) : [];
-    return { from: from, to: to, crew: crew_(db), sched: sched, marks: marks, fines: fines, edit: edit, all: all, shifts: SHIFTS, teams: TEAMS };
+    return { from: from, to: to, crew: crew_(db, keep), sched: sched, marks: marks, fines: fines, edit: edit, all: all, shifts: SHIFTS, teams: TEAMS };
   }
   function upsert_(db, t, field, items, check) {
     var a = db.get(t), idx = {}, ch = false, bad = 0;

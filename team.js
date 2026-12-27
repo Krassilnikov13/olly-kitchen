@@ -76,6 +76,11 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm .c.m-pp{--tile:#492710;--tone:#ffac6b;font-size:17px}
 .tm .c.m-n{font-size:19px}
 .tm .c.m-f{--tile:#252f50;--tone:#becdff;font-size:15px}
+.tm .c.vac{--tile:#2c2342;--tone:#d2b4ff;font-size:11.5px;font-weight:650}
+.tm .c.sick{--tile:#3a2226;--tone:#ff9fa6;font-size:11.5px;font-weight:650}
+.tm .nm small.fired{color:#ff8a80}
+.tm-menu{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.tm-menu .btn{width:100%}
 .tm .c.auto{background:#111c17;color:#79ad90;border:1px dashed #385548;font-weight:500;box-shadow:none}
 .tm .c.auto.m-pp{background:#251b14;color:#c49977;border-color:#61442b}
 .tm .c.auto.m-n{background:#111113;color:#888892;border-color:#39393f}
@@ -158,24 +163,24 @@ function isMgr(){ return canEdit(); }
 function canSee(){ return onShiftRole() || isBooks(); }
 
 // смена → короткая подпись и цвет
-function shortShift(s){ if(!s) return ''; if(s==='вых') return 'вых'; var m=/^(\d+):(\d+)-(\d+):(\d+)$/.exec(s); if(!m) return s; return (+m[1])+(m[2]!=='00'?':'+m[2]:'')+'–'+m[3]+(m[4]!=='00'?':'+m[4]:''); }
+function shortShift(s){ if(!s) return ''; if(s==='вых'||s==='отп'||s==='бол') return s; var m=/^(\d+):(\d+)-(\d+):(\d+)$/.exec(s); if(!m) return s; return (+m[1])+(m[2]!=='00'?':'+m[2]:'')+'–'+m[3]+(m[4]!=='00'?':'+m[4]:''); }
 function isDouble(s){ var m=/^(\d+):\d+-(\d+):\d+$/.exec(s||''); return !!m && +m[1]<=8 && (m[2]==='00'||+m[2]>=23||+m[2]<=4); }
 function shiftCls(s){
-  if(!s) return ''; if(s==='вых') return 'off'; if(isDouble(s)) return 's5';
+  if(!s) return ''; if(s==='вых') return 'off'; if(s==='отп') return 'vac'; if(s==='бол') return 'sick'; if(isDouble(s)) return 's5';
   var h=+(s.split(':')[0]); return h>=20?'s4':h<=8?'s1':h>=12?'s2':'s3';
 }
 // отметка табеля: своя или по графику
 function markOf(t,u,d){
   var k=u+'|'+d, m=t.marks[k];
   if(m!==undefined) return {v:m, auto:false};
-  if(d>today()) return {v:'', auto:true};
   var s=t.sched[k];
+  if(d>today()) return {v: s==='отп'||s==='бол'?s:'', auto:true}; // будущий отпуск видно заранее
   if(!s) return {v:'', auto:true};
-  return {v: s==='вых'?'-':isDouble(s)?'++':'+', auto:true};
+  return {v: s==='вых'?'-':s==='отп'||s==='бол'?s:isDouble(s)?'++':'+', auto:true};
 }
-function markVal(v){ return v==='+'?1:v==='++'?2:v==='-'||v===''?0:(Number(v)||0); }
-function markCls(v){ return v==='+'?'m-p':v==='++'?'m-pp':v==='-'?'m-n':v?'m-f':''; }
-function markTxt(v){ return v==='-'?'−':v&&v!=='+'&&v!=='++'?String(v).replace('.',','):v; }
+function markVal(v){ return v==='+'?1:v==='++'?2:(Number(v)||0); }
+function markCls(v){ return v==='+'?'m-p':v==='++'?'m-pp':v==='-'?'m-n':v==='отп'?'vac':v==='бол'?'sick':v?'m-f':''; }
+function markTxt(v){ return v==='-'?'−':v==='отп'||v==='бол'?v:v&&v!=='+'&&v!=='++'?String(v).replace('.',','):v; }
 function fmt(n){ return String(Math.round(n*100)/100).replace('.',','); }
 
 // ---------- данные и очередь правок (как в «Смене»: экран сразу, сервер пачкой) ----------
@@ -224,7 +229,7 @@ function headRow(list, extra){
     return '<th class="dh'+(w===0||w===6?' we':'')+(d===td?' td':'')+'"><b>'+pd(d).getDate()+'</b>'+WD[w]+'</th>'; }).join('')+(extra||'')+'</tr>';
 }
 function nameCell(u, act){
-  return '<td class="nm"><button'+(act?' data-tm="'+act+'" data-u="'+esc(u.name)+'"':' disabled')+'><b>'+esc(u.name)+'</b><small>'+esc(u.post||u.team)+'</small></button></td>';
+  return '<td class="nm"><button'+(act?' data-tm="'+act+'" data-u="'+esc(u.name)+'"':' disabled')+'><b>'+esc(u.name)+'</b><small'+(u.fired?' class="fired">уволен':'>'+esc(u.post||u.team))+'</small></button></td>';
 }
 function renderTeam(){
   if(!canSee()){ go('#/'); return; }
@@ -243,6 +248,7 @@ function renderTeam(){
   if(!load()){ $('root').innerHTML=html+'<div class="loading">Загрузка…</div></main>'; bind(); return; }
   var D=t.data, td=today();
   if(t.tab==='sched'){
+    if(isAdmin()) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="addp">'+ic('plus')+'Добавить сотрудника</button></div>';
     if(mgr) html+='<div class="tm-tools"><button class="btn ghost small" data-tm="copy"><svg class="tm-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a3 3 0 0 0-3-2H6a3 3 0 0 0-3 3v6q0 3 2 3"/></svg>Скопировать прошлые 2 недели</button></div>';
     var list=days(p.from,p.to);
     html+='<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list)+grpRows(D.crew, list.length, function(u){
@@ -250,8 +256,8 @@ function renderTeam(){
         return '<td><button class="c '+shiftCls(s)+(d===td?' td':'')+'"'+(mgr?' data-tm="cell" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(shortShift(s))+'</button></td>'; }).join('')+'</tr>';
     })+'</table></div>';
     if(!D.crew.length) html+=emptyBox('В графике пока никого','Шеф и су-шефы и повара из «Сотрудников» попадают сюда сами');
-    html+='<div class="tm-legend"><span><i style="background:rgba(255,196,84,.5)"></i>утро</span><span><i style="background:rgba(70,200,170,.5)"></i>день</span><span><i style="background:rgba(120,150,255,.55)"></i>вечер</span><span><i style="background:rgba(170,120,255,.55)"></i>ночь</span><span><i style="background:rgba(255,129,46,.6)"></i>двойная 7–00</span></div>';
-    if(mgr) html+='<div class="edit-info">Нажми на клетку — выбери смену. Нажми на имя — заполни по циклу (4/2, 5/2, 2/2).</div>';
+    html+='<div class="tm-legend"><span><i style="background:rgba(255,196,84,.5)"></i>утро</span><span><i style="background:rgba(70,200,170,.5)"></i>день</span><span><i style="background:rgba(120,150,255,.55)"></i>вечер</span><span><i style="background:rgba(170,120,255,.55)"></i>ночь</span><span><i style="background:rgba(255,129,46,.6)"></i>двойная 7–00</span><span><i style="background:#5b4590"></i>отпуск</span><span><i style="background:#7a3a40"></i>больничный</span></div>';
+    if(mgr) html+='<div class="edit-info">Нажми на клетку — выбери смену. Нажми на имя — цех, должность, цикл 4/2 и 5/2, отпуск, увольнение.</div>';
   }else{
     var all=days(p.from,p.to), h1=all.slice(0,15), h2=all.slice(15);
     var crew=D.all?D.crew:D.crew.filter(function(u){ return u.name===me().name; });
@@ -267,7 +273,7 @@ function renderTeam(){
     if(!D.all && crew.length) html+='<div class="ck-prog">Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
     html+='<div class="tm-half">1 – 15</div>'+half(h1,false)+'<div class="tm-half">16 – '+all.length+'</div>'+half(h2,true);
     if(!crew.length) html+=emptyBox('Тебя нет в табеле','Попроси шефа добавить тебя в график');
-    html+='<div class="tm-legend"><span><b style="color:#5fe08a">+</b> смена</span><span><b style="color:#ffb27a">++</b> двойная</span><span><b>−</b> не работал</span><span><b style="color:#aebdff">0,5</b> часть смены</span><span class="tm-note">бледные — по графику, ещё не подтверждены</span></div>';
+    html+='<div class="tm-legend"><span><b style="color:#5fe08a">+</b> смена</span><span><b style="color:#ffb27a">++</b> двойная</span><span><b>−</b> не работал</span><span><b style="color:#aebdff">0,5</b> часть смены</span><span><b style="color:#d2b4ff">отп</b> отпуск</span><span><b style="color:#ff9fa6">бол</b> больничный</span><span class="tm-note">бледные — по графику, ещё не подтверждены</span></div>';
     if(mgr) html+='<div class="edit-info">Табель сам ставит «+» по графику. Поправь, если было иначе: нажми на клетку. Нажми на имя — штрафы.</div>';
     if(D.all) html+='<button class="btn primary" data-tm="xlsx" style="width:100%;margin-top:14px">'+ic('log')+'Выгрузить табель в Excel</button>';
   }
@@ -285,7 +291,8 @@ function bind(){
       else { var p=t.month.split('-'), dd=new Date(+p[0],+p[1]-1+n,1); t.month=ds(dd).slice(0,7); }
       renderTeam(); }
     else if(a==='cell') shiftSheet(u,d);
-    else if(a==='row') cycleSheet(u);
+    else if(a==='row') personMenu(u);
+    else if(a==='addp') addPersonSheet();
     else if(a==='mark') markSheet(u,d);
     else if(a==='person') personSheet(u);
     else if(a==='copy') copyPrev();
@@ -296,9 +303,9 @@ function bind(){
 // ---------- шторки ----------
 function shiftSheet(u,d){
   var D=T().data, cur=D.sched[u+'|'+d]||'', dt=pd(d);
-  var opts=(D.shifts||[]).concat(['вых']);
+  var opts=(D.shifts||[]).concat(['вых','отп','бол']);
   sheet('<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">'+WD[dt.getDay()]+', '+dt.getDate()+' '+MON_G[dt.getMonth()]+'</div>'+
-    '<div class="tm-chips">'+opts.map(function(s){ return '<button data-s="'+esc(s)+'" class="'+(s===cur?'sel':'')+'">'+esc(s==='вых'?'Выходной':shortShift(s))+(isDouble(s)?'<small>двойная</small>':'')+'</button>'; }).join('')+'</div>'+
+    '<div class="tm-chips">'+opts.map(function(s){ return '<button data-s="'+esc(s)+'" class="'+(s===cur?'sel':'')+'">'+esc(s==='вых'?'Выходной':s==='отп'?'Отпуск':s==='бол'?'Больничный':shortShift(s))+(isDouble(s)?'<small>двойная</small>':'')+'</button>'; }).join('')+'</div>'+
     '<div class="field"><label>Своё время</label><div class="two"><input class="inp" id="tm_own" placeholder="Например, 9:00-21:00" value="'+esc(cur&&opts.indexOf(cur)<0?cur:'')+'"><button class="btn ghost" id="tm_ownOk" style="flex:0 0 auto">OK</button></div></div>'+
     '<div class="actions"><button class="btn ghost" data-x>Закрыть</button>'+(cur?'<button class="btn danger" id="tm_clr">Очистить</button>':'')+'</div></div>', function(ov){
     ov.querySelector('[data-x]').onclick=closeSheet;
@@ -306,6 +313,87 @@ function shiftSheet(u,d){
     ov.querySelector('#tm_ownOk').onclick=function(){ var v=Core.shiftOk_(ov.querySelector('#tm_own').value); if(!v){ toast('Пиши так: 9:00-21:00'); return; } closeSheet(); setSched(u,d,v); renderTeam(); };
     var c=ov.querySelector('#tm_clr'); if(c) c.onclick=function(){ closeSheet(); setSched(u,d,''); renderTeam(); };
   });
+}
+function crewOf(u){ return (T().data.crew||[]).filter(function(x){ return x.name===u; })[0]||{name:u}; }
+function staffSaved(msg){ toast(msg); T().data=null; T().key=''; state.staff=null; if(typeof loginState!=='undefined') loginState.users=null; renderTeam(); }
+var TEAM_OPTS=[['Су-шеф','Су-шеф'],['ГЦ','ГЦ'],['ХЦ','ХЦ'],['Помощник','Помощник'],['Шеф','Шеф'],['нет','Не в графике']];
+function personMenu(u){
+  var c=crewOf(u), adm=isAdmin(), f={team:c.team, post:c.post||''};
+  function body(){
+    return '<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">'+esc(c.fired?'уволен':(c.post||c.team||''))+'</div>'+
+      '<div class="tm-menu"><button class="btn primary" id="tm_cyc">Заполнить график по циклу</button><button class="btn ghost" id="tm_vac">Отпуск / больничный</button></div>'+
+      (adm&&!c.fired?'<div class="field"><label>Цех / группа</label><div class="tm-chips">'+TEAM_OPTS.map(function(x){ return '<button data-g="'+x[0]+'" class="'+(f.team===x[0]?'sel':'')+'">'+x[1]+'</button>'; }).join('')+'</div></div>'+
+        '<div class="field"><label>Должность</label><input class="inp" id="tm_post" maxlength="40" placeholder="Повар хц, Бригадир…" value="'+esc(f.post)+'"></div>'+
+        '<div class="actions"><button class="btn ghost" data-x>Закрыть</button><button class="btn primary" id="tm_psave">Сохранить</button></div>'+
+        '<button class="btn danger" id="tm_fire" style="width:100%;margin-top:10px">Уволить</button>'
+      :'<div class="actions"><button class="btn ghost" data-x>Закрыть</button></div>')+'</div>';
+  }
+  function bindP(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelector('#tm_cyc').onclick=function(){ closeSheet(); cycleSheet(u); };
+    ov.querySelector('#tm_vac').onclick=function(){ closeSheet(); vacSheet(u); };
+    ov.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=function(){ f.team=b.getAttribute('data-g'); f.post=ov.querySelector('#tm_post').value; ov.querySelector('.sheet').innerHTML=body(); bindP(ov); }; });
+    var sv=ov.querySelector('#tm_psave'); if(sv) sv.onclick=function(){
+      f.post=ov.querySelector('#tm_post').value.trim(); sv.disabled=true; sv.textContent='Сохраняю…';
+      api('saveStaff',{orig:u,name:u,role:c.role||'cook',pin:'',active:true,post:f.post,team:f.team}).then(function(){ closeSheet(); staffSaved('Сохранено'); })
+        .catch(function(e){ sv.disabled=false; sv.textContent='Сохранить'; toast(e.message); });
+    };
+    var fr=ov.querySelector('#tm_fire'); if(fr) fr.onclick=function(){
+      closeSheet();
+      confirmSheet('Уволить '+u+'?', 'Вход в приложение закроется сразу. В графике и табеле за прошлые месяцы человек останется. Вернуть можно в «Сотрудниках».', 'Уволить', true, function(){
+        api('saveStaff',{orig:u,name:u,role:c.role||'cook',pin:'',active:false}).then(function(){ staffSaved(u+' уволен'); }).catch(function(e){ toast(e.message); });
+      });
+    };
+  }
+  sheet(body(), bindP);
+}
+function vacSheet(u){
+  var f={kind:'отп', from:today(), to:add(today(),13)};
+  function body(){
+    return '<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">Отпуск или больничный в графике и табеле</div>'+
+      '<div class="tm-chips"><button data-k="отп" class="'+(f.kind==='отп'?'sel':'')+'">Отпуск</button><button data-k="бол" class="'+(f.kind==='бол'?'sel':'')+'">Больничный</button></div>'+
+      '<div class="field"><label>С</label><input class="inp" type="date" id="tm_vf" value="'+f.from+'"></div>'+
+      '<div class="field"><label>По (включительно)</label><input class="inp" type="date" id="tm_vt" value="'+f.to+'"></div>'+
+      '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" id="tm_vgo">Отметить</button></div></div>';
+  }
+  function bindV(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelectorAll('[data-k]').forEach(function(b){ b.onclick=function(){ f.kind=b.getAttribute('data-k'); f.from=ov.querySelector('#tm_vf').value||f.from; f.to=ov.querySelector('#tm_vt').value||f.to; ov.querySelector('.sheet').innerHTML=body(); bindV(ov); }; });
+    ov.querySelector('#tm_vgo').onclick=function(){
+      var a=ov.querySelector('#tm_vf').value, b=ov.querySelector('#tm_vt').value;
+      if(!a||!b||b<a){ toast('Проверь даты'); return; }
+      var list=days(a,b); if(list.length>92){ toast('Больше 3 месяцев за раз нельзя'); return; }
+      closeSheet(); var D=T().data;
+      list.forEach(function(d){ D.sched[u+'|'+d]=f.kind; tQ.push({a:'sched',date:d,user:u,shift:f.kind}); });
+      tSeq++; flush(); renderTeam(); toast((f.kind==='отп'?'Отпуск':'Больничный')+': '+list.length+' '+plural(list.length,'день','дня','дней'));
+    };
+  }
+  sheet(body(), bindV);
+}
+function addPersonSheet(){
+  var f={team:'ГЦ'};
+  function body(){
+    return '<div class="tm-panel"><h2>Новый сотрудник</h2><div class="sub2">Появится в графике, табеле и сможет входить в приложение</div>'+
+      '<div class="field"><label>Имя и фамилия</label><input class="inp" id="tm_nn" maxlength="40" placeholder="Например, Айгерим Садыкова" value="'+esc(f.name||'')+'"></div>'+
+      '<div class="field"><label>Цех / группа</label><div class="tm-chips">'+TEAM_OPTS.slice(0,4).map(function(x){ return '<button data-g="'+x[0]+'" class="'+(f.team===x[0]?'sel':'')+'">'+x[1]+'</button>'; }).join('')+'</div></div>'+
+      '<div class="field"><label>Должность</label><input class="inp" id="tm_np" maxlength="40" placeholder="Повар хц" value="'+esc(f.post||'')+'"></div>'+
+      '<div class="field"><label>PIN для входа</label><input class="inp" id="tm_npin" inputmode="numeric" maxlength="8" placeholder="4–8 цифр" value="'+esc(f.pin||'')+'"></div>'+
+      '<div class="actions"><button class="btn ghost" data-x>Отмена</button><button class="btn primary" id="tm_nsave">Добавить</button></div></div>';
+  }
+  function keep(ov){ f.name=ov.querySelector('#tm_nn').value; f.post=ov.querySelector('#tm_np').value; f.pin=ov.querySelector('#tm_npin').value.replace(/\D/g,''); }
+  function bindA(ov){
+    ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelectorAll('[data-g]').forEach(function(b){ b.onclick=function(){ keep(ov); f.team=b.getAttribute('data-g'); ov.querySelector('.sheet').innerHTML=body(); bindA(ov); }; });
+    ov.querySelector('#tm_nsave').onclick=function(){
+      keep(ov); var nm=(f.name||'').trim();
+      if(!nm){ toast('Впиши имя'); return; } if(!/^\d{4,8}$/.test(f.pin||'')){ toast('PIN — от 4 до 8 цифр'); return; }
+      var btn=this; btn.disabled=true; btn.textContent='Добавляю…';
+      api('saveStaff',{orig:'',name:nm,role:f.team==='Су-шеф'?'sous':'cook',pin:f.pin,active:true,post:(f.post||'').trim(),team:f.team}).then(function(){ closeSheet(); staffSaved('Добавлен: '+nm+' · PIN '+f.pin); })
+        .catch(function(e){ btn.disabled=false; btn.textContent='Добавить'; toast(e.message); });
+    };
+    setTimeout(function(){ var n=ov.querySelector('#tm_nn'); if(n&&!f.name) n.focus(); },50);
+  }
+  sheet(body(), bindA);
 }
 function cycleSheet(u){
   var D=T().data, me_=D.crew.filter(function(x){return x.name===u;})[0]||{}, f={shift:(D.shifts||[])[0], on:me_.team==='ХЦ'?4:5, off:2, from:T().anchor, weeks:4};
@@ -345,7 +433,7 @@ function copyPrev(){
 }
 function markSheet(u,d){
   var D=T().data, m=markOf(D,u,d), dt=pd(d), s=D.sched[u+'|'+d];
-  var opts=[['+','Смена'],['++','Двойная'],['-','Не работал'],['0.5','0,5'],['0.7','0,7'],['1.5','1,5']];
+  var opts=[['+','Смена'],['++','Двойная'],['-','Не работал'],['0.5','0,5'],['0.7','0,7'],['1.5','1,5'],['отп','Отпуск'],['бол','Больничный']];
   sheet('<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">'+WD[dt.getDay()]+', '+dt.getDate()+' '+MON_G[dt.getMonth()]+(s?' · по графику '+esc(s==='вых'?'выходной':s):' · в графике пусто')+'</div>'+
     '<div class="tm-chips">'+opts.map(function(o){ return '<button data-mk="'+o[0]+'" class="'+(!m.auto&&m.v===o[0]?'sel':'')+'">'+esc(o[0]==='-'?'−':o[0].replace('.',','))+'<small>'+o[1]+'</small></button>'; }).join('')+'</div>'+
     '<div class="field"><label>Другая доля смены</label><div class="two"><input class="inp" id="tm_part" inputmode="decimal" placeholder="Например, 0,3"><button class="btn ghost" id="tm_partOk" style="flex:0 0 auto">OK</button></div></div>'+
@@ -446,6 +534,7 @@ function buildXlsx(D, month){
   var mp=month.split('-'), title=MON[+mp[1]-1]+' '+mp[0];
   var NC=16, totC=col(2+NC), firstC=col(2), lastC=col(1+NC);   // A имя, B должность, C..R дни, S итог
   function grid(kind){
+    var rngRef={};
     var rows=[{c:[{v:(kind==='tabel'?'Табель':'График')+' · кухня Olly · '+title,s:7}],h:22},null], totRef={};
     halves.forEach(function(list,hi){
       var head1=['ФИО','Должность'].map(function(v){ return {v:v,s:1}; }), head2=[{v:'',s:1},{v:'',s:1}];
@@ -457,21 +546,21 @@ function buildXlsx(D, month){
         for(var i=0;i<NC;i++){ var d=list[i];
           if(!d){ c.push({v:'',s:2}); continue; }
           if(kind==='tabel'){ var m=markOf(D,u.name,d).v, n=Number(m);
-            c.push(m==='++'?{v:'++',s:4}:m==='-'?{v:'-',s:5}:m==='+'?{v:'+',s:2}:m&&isFinite(n)?{v:n,s:10}:{v:'',s:2}); }
-          else { var s=D.sched[u.name+'|'+d]||''; c.push(s==='вых'?{v:'вых',s:5}:{v:s,s:isDouble(s)?4:2}); }
+            c.push(m==='++'?{v:'++',s:4}:m==='-'?{v:'-',s:5}:m==='+'?{v:'+',s:2}:m==='отп'||m==='бол'?{v:m,s:10}:m&&isFinite(n)?{v:n,s:10}:{v:'',s:2}); }
+          else { var s=D.sched[u.name+'|'+d]||''; c.push(s==='вых'?{v:'вых',s:5}:s==='отп'||s==='бол'?{v:s,s:10}:{v:s,s:isDouble(s)?4:2}); }
         }
-        if(kind==='tabel'){ var rg=firstC+r+':'+lastC+r; c.push({f:'COUNTIF('+rg+',"+")+2*COUNTIF('+rg+',"++")+SUM('+rg+')',s:6}); (totRef[u.name]=totRef[u.name]||[]).push(totC+r); }
+        if(kind==='tabel'){ var rg=firstC+r+':'+lastC+r; c.push({f:'COUNTIF('+rg+',"+")+2*COUNTIF('+rg+',"++")+SUM('+rg+')',s:6}); (totRef[u.name]=totRef[u.name]||[]).push(totC+r); (rngRef[u.name]=rngRef[u.name]||[]).push(rg); }
         rows.push({c:c,h:17});
       });
       rows.push(null);
     });
-    return {rows:rows, tot:totRef};
+    return {rows:rows, tot:totRef, rng:rngRef};
   }
   var tab=grid('tabel'), gr=grid('sched');
   var fines={}, why={}; (D.fines||[]).forEach(function(f){ fines[f.user]=(fines[f.user]||0)+Number(f.amount||0); (why[f.user]=why[f.user]||[]).push(pd(f.date).getDate()+'.'+mp[1]+' '+(f.reason||'')+' — '+Number(f.amount)); });
-  var sum=[{c:[{v:'Итоги · '+title,s:7}],h:22},null,{c:['ФИО','Должность','Отработано смен','Штрафы, ₸','За что'].map(function(v){ return {v:v,s:1}; }),h:18}];
+  var sum=[{c:[{v:'Итоги · '+title,s:7}],h:22},null,{c:['ФИО','Должность','Отработано смен','Отпуск, дн.','Больничный, дн.','Штрафы, ₸','За что'].map(function(v){ return {v:v,s:1}; }),h:18}];
   D.crew.forEach(function(u){
-    sum.push({c:[{v:u.name,s:3},{v:u.post||u.team,s:9},{f:(tab.tot[u.name]||[]).map(function(x){ return "'Табель'!"+x; }).join('+')||'0',s:6},fines[u.name]?{v:fines[u.name],s:11}:{v:'',s:2},{v:(why[u.name]||[]).join('; '),s:9}],h:17});
+    sum.push({c:[{v:u.name,s:3},{v:u.post||u.team,s:9},{f:(tab.tot[u.name]||[]).map(function(x){ return "'Табель'!"+x; }).join('+')||'0',s:6},{f:(tab.rng[u.name]||[]).map(function(x){ return "COUNTIF('Табель'!"+x+',"отп")'; }).join('+')||'0',s:2},{f:(tab.rng[u.name]||[]).map(function(x){ return "COUNTIF('Табель'!"+x+',"бол")'; }).join('+')||'0',s:2},fines[u.name]?{v:fines[u.name],s:11}:{v:'',s:2},{v:(why[u.name]||[]).join('; '),s:9}],h:17});
   });
   var w=[24,14].concat(Array(NC).fill(5.4)), files=[
     ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+[1,2,3].map(function(i){ return '<Override PartName="/xl/worksheets/sheet'+i+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('')+'</Types>'],
@@ -480,7 +569,7 @@ function buildXlsx(D, month){
     ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+[1,2,3].map(function(i){ return '<Relationship Id="rId'+i+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+i+'.xml"/>'; }).join('')+'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml',STYLES],
     ['xl/worksheets/sheet1.xml',sheetXml(tab.rows, w.concat([7]), [2,4])],
-    ['xl/worksheets/sheet2.xml',sheetXml(sum, [24,16,16,12,60], [0,3])],
+    ['xl/worksheets/sheet2.xml',sheetXml(sum, [24,16,16,12,14,12,60], [0,3])],
     ['xl/worksheets/sheet3.xml',sheetXml(gr.rows, [24,14].concat(Array(NC).fill(10.5)), [2,4])]
   ];
   return zip(files);
