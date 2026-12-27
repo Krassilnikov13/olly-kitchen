@@ -132,6 +132,8 @@ var Core = (function () {
     return isFinite(n) ? Math.round(n * 1000) / 1000 : '';
   }
   function nowIso() { return new Date().toISOString(); }
+  // id, присланный телефоном (чтобы отметка сразу была «настоящей»), иначе — новый
+  function cliId_(v, p) { v = str(v); return /^[a-z][a-z0-9]{6,30}$/.test(v) && v.charAt(0) === p ? v : newId(p); }
   function newId(p) { return (p || 'c') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function low(s) { return str(s).toLowerCase().replace(/ё/g, 'е'); }
   function fail(code, message) { return { error: code, message: message }; }
@@ -392,15 +394,17 @@ var Core = (function () {
     if (!t) return fail('not_found', 'Пункт не найден');
     var note = str(p.note).slice(0, 300);
     if (t.kind === 'brak' && !note) return fail('bad', 'Напиши, что проверил');
-    if (t.kind === 'check' && db.get('checks').some(function (x) { return dk_(x.date) === d && str(x.taskId) === t.id; })) return fail('dup', 'Уже отмечено');
-    var c = { id: newId('k'), date: d, taskId: t.id, title: t.title, user: user.name, time: nowIso(), note: note, ok: t.kind === 'brak' ? (p.ok === false || p.ok === 'нет' ? 'нет' : 'да') : '' };
+    var ex = db.get('checks');
+    if (p.id && ex.some(function (x) { return str(x.id) === str(p.id); })) return { ok: true, id: str(p.id) }; // повтор того же нажатия
+    if (t.kind === 'check' && ex.some(function (x) { return dk_(x.date) === d && str(x.taskId) === t.id; })) return { ok: true, dup: true };
+    var c = { id: cliId_(p.id, 'k'), date: d, taskId: t.id, title: t.title, user: user.name, time: nowIso(), note: note, ok: t.kind === 'brak' ? (p.ok === false || p.ok === 'нет' ? 'нет' : 'да') : '' };
     db.add('checks', c);
     return { ok: true, id: c.id };
   }
   function uncheckTask(db, user, p) {
     if (!canEdit(user)) return fail('forbidden', 'Нет доступа');
     var all = db.get('checks'), c = all.filter(function (x) { return str(x.id) === str(p && p.id); })[0];
-    if (!c) return fail('not_found', 'Отметка не найдена');
+    if (!c) return { ok: true, gone: true }; // уже снята
     if (str(c.user) !== user.name && user.role !== 'admin') return fail('forbidden', 'Снять может тот, кто отметил, или шеф');
     db.set('checks', all.filter(function (x) { return x !== c; }));
     return { ok: true };
@@ -427,14 +431,26 @@ var Core = (function () {
     var name = str(p.name).slice(0, 150), cid = str(p.cardId);
     if (cid) { var c = db.get('cards').filter(function (x) { return x.id === cid && !x.deleted; })[0]; if (c) name = str(c.name); else cid = ''; }
     if (!name) return fail('bad', 'Что заготовить?');
-    var it = { id: newId('p'), date: d, user: user.name, cardId: cid, name: name, qty: num(p.qty), unit: UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : (num(p.qty) !== '' ? 'г' : ''), done: '', doneAt: '', doneBy: '' };
+    if (p.id && db.get('prep').some(function (x) { return str(x.id) === str(p.id); })) return { ok: true, id: str(p.id) };
+    var it = { id: cliId_(p.id, 'p'), date: d, user: user.name, cardId: cid, name: name, qty: num(p.qty), unit: UNITS.indexOf(str(p.unit)) >= 0 ? str(p.unit) : (num(p.qty) !== '' ? 'г' : ''), done: '', doneAt: '', doneBy: '' };
     db.add('prep', it);
     return { ok: true, id: it.id };
+  }
+  // пачка действий со «Смены» одним запросом + свежая смена в ответе
+  function shiftOps(db, user, p) {
+    if (!onShift(user)) return fail('forbidden', 'Нет доступа');
+    var fns = { checkTask: checkTask, uncheckTask: uncheckTask, addPrep: addPrep, setPrep: setPrep }, errors = [];
+    ((p && p.ops) || []).slice(0, 40).forEach(function (o) {
+      var f = o && fns[o.a]; if (!f) return;
+      var r = f(db, user, o.p || {});
+      if (r && r.error) errors.push(r.message || r.error);
+    });
+    return { ok: true, errors: errors, shift: getShift(db, user, { date: p && p.date }) };
   }
   function setPrep(db, user, p) {
     if (!onShift(user)) return fail('forbidden', 'Нет доступа');
     var all = db.get('prep'), it = all.filter(function (x) { return str(x.id) === str(p && p.id); })[0];
-    if (!it) return fail('not_found', 'Пункт не найден');
+    if (!it) return p && p.remove ? { ok: true, gone: true } : fail('not_found', 'Пункт не найден');
     if (str(it.user) !== user.name && !canEdit(user)) return fail('forbidden', 'Это не твой план');
     if (p.remove) {
       if (str(it.done) && !canEdit(user)) return fail('bad', 'Выполненное удалить может только су-шеф');
@@ -952,7 +968,7 @@ var Core = (function () {
 
   return {
     TABLES: TABLES, SHEET_NAMES: SHEET_NAMES, SECTIONS: SECTIONS, HALLS: HALLS, UNITS: UNITS, MENU: MENU, MENU_ORDER: MENU_ORDER,
-    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, fillGuest: fillGuest, guestFromRows: guestFromRows, addPrep: addPrep, setPrep: setPrep, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
+    str: str, num: num, role: role, canEdit: canEdit, findUser: findUser, listUserNames: listUserNames, listUserRoles: listUserRoles, saveAct: saveAct, deleteAct: deleteAct, applyAct: applyAct, iikoReport: iikoReport, iikoMark: iikoMark, getShift: getShift, checkTask: checkTask, uncheckTask: uncheckTask, saveTasks: saveTasks, fillGuest: fillGuest, guestFromRows: guestFromRows, addPrep: addPrep, setPrep: setPrep, shiftOps: shiftOps, tasksAll: tasks_, isClean: isClean, listStaff: listStaff, saveStaff: saveStaff, importCards: importCards,
     acknowledge: acknowledge, index: index, service:service, card: card, save: save, setDeleted: setDeleted, setPhoto: setPhoto,
     getLog: getLog, getViews: getViews, seedMenu: seedMenu
   };
