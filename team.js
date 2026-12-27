@@ -159,6 +159,10 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-entry>span:not(.tm-today){min-width:0;flex:1}
 .tm-entry .tm-today{margin-left:auto;flex:none;white-space:nowrap;font-size:17px;font-weight:700;color:var(--tm-accent);text-align:right;font-variant-numeric:tabular-nums}
 .tm-entry .tm-today.off{color:#80e6cc}
+/* карточка «График и табель» на Смене: зелёное свечение, как у таблицы */
+.tm-entry{background:radial-gradient(120% 140% at 0% 0%,rgba(128,230,204,.13),transparent 60%),radial-gradient(80% 120% at 100% 100%,rgba(128,230,204,.08),transparent 60%),#141917;box-shadow:0 0 0 1px rgba(128,230,204,.2),0 0 24px -6px rgba(128,230,204,.32)}
+.tm-entry svg:first-child{color:#80e6cc;filter:drop-shadow(0 0 6px rgba(128,230,204,.5))}
+.tm-entry>svg:last-child{color:#80e6cc}
 .tm-entry .tm-today small{display:block;margin:0 0 1px;font-size:11px;font-weight:600;color:var(--tm-soft);text-transform:uppercase;letter-spacing:.06em}
 @keyframes tm-rise{from{opacity:.6;transform:translateY(14px)}to{opacity:1;transform:none}}
 .tm-screen .tm-tabs{background:#18181b;border-radius:17px;padding:3px}
