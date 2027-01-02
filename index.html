@@ -16,8 +16,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-180.png?v=mark1">
-<link rel="icon" type="image/png" href="icon-512.png?v=mark1">
+<link rel="apple-touch-icon" href="icon-180.png?v=leaf1">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=leaf1">
+<link rel="icon" type="image/png" sizes="48x48" href="icon-48.png?v=leaf1">
+<link rel="icon" type="image/png" href="icon-512.png?v=leaf1">
 <style>
   /* Стиль в духе ABR+: чёрный фон, тёмные скруглённые карточки, крупные заголовки,
      плавающая нижняя панель. Цвета бренда — из иконки: оранжевый, бежевый, сливочный. */
@@ -112,7 +114,7 @@
   .empty-box b{display:block; font-size:19px; font-weight:650; color:#C7C7CC; margin-bottom:6px;}
   .empty-box span{font-size:14.5px; color:var(--ink-soft); line-height:1.45;}
   .loading{display:flex; flex-direction:column; gap:16px; align-items:center; justify-content:center; padding:70px 0; color:var(--ink-soft); font-size:14px; letter-spacing:.06em; animation:ldIn .4s ease both}
-  .loading::before{content:''; width:64px; height:64px; background:url(olly-rings.svg?v=mark1) center/contain no-repeat; animation:ldSpin 2.4s cubic-bezier(.45,.05,.55,.95) infinite, ldPulse 1.2s ease-in-out infinite alternate}
+  .loading::before{content:''; width:64px; height:64px; background:url(olly-rings.svg?v=leaf1) center/contain no-repeat; animation:ldSpin 2.4s cubic-bezier(.45,.05,.55,.95) infinite, ldPulse 1.2s ease-in-out infinite alternate}
   @keyframes ldSpin{to{transform:rotate(360deg)}}
   @keyframes ldPulse{from{opacity:.55;filter:drop-shadow(0 0 0 rgba(240,138,69,0))}to{opacity:1;filter:drop-shadow(0 0 14px rgba(240,138,69,.55))}}
   @keyframes ldIn{from{opacity:0}to{opacity:1}}
@@ -385,7 +387,7 @@
   .ph-t,.cover .card-title{width:100%;background:linear-gradient(transparent,#0008 45%,#000b)}
   .ph-t{overflow-wrap:anywhere}.ph-t b{font-size:18px;line-height:1.22}.ph-t .warn{color:#ffb576}
   .ph,.cover{isolation:isolate;background:radial-gradient(ellipse at top left,#353034,#141417);box-shadow:inset 0 0 0 1px #ffffff12}
-  .no-pic:after{background:url(icon-180.png?v=mark1) center 35% / 72px no-repeat;opacity:.86;mix-blend-mode:screen}
+  .no-pic:after{background:url(icon-180.png?v=leaf1) center 35% / 72px no-repeat;opacity:.86;mix-blend-mode:screen}
   .cover.no-pic:after,.single .no-pic:after{background-size:48px;background-position:50% 10%}
   .no-pic .zoom-open{display:none}
   .zoom-open{position:absolute;inset:0;z-index:3;background:none;border:none;cursor:zoom-in}
@@ -406,9 +408,9 @@
   @media(prefers-reduced-transparency:reduce){.tabbar{background:#242528}}
   /* Original 3125px transparent Olly artwork. Use individual regions at their native proportions. */
   .olly-rings{display:block;flex:none;background:currentColor;
-    -webkit-mask:url(olly-mark.svg?v=mark1) center/contain no-repeat;
-    mask:url(olly-mark.svg?v=mark1) center/contain no-repeat}
-  .olly-rings{width:30px;aspect-ratio:895/838;color:var(--accent)}
+    -webkit-mask:url(olly-mark.svg?v=leaf1) center/contain no-repeat;
+    mask:url(olly-mark.svg?v=leaf1) center/contain no-repeat}
+  .olly-rings{width:30px;aspect-ratio:505/534;color:var(--accent)}
   .eyebrow{min-height:28px}
   .demo-bar + .login-head{padding-top:30px}
   .eyebrow .who{min-width:0;overflow-wrap:anywhere;text-align:right}
@@ -729,16 +731,16 @@
 <body>
 <script>var winterSplash=null; /* новогодняя заставка выключена; вернуть: подключить winter/olly-winter.js и winter/winter.css */</script>
 <div id="splash" aria-hidden="true"><div class="sp-track"><img src="splash-mosaic.jpg" alt=""><img src="splash-mosaic.jpg" alt=""></div><div class="sp-veil"></div>
-<div class="sp-mid"><div class="sp-logo"><img src="olly-rings.svg?v=mark1" alt=""></div><div class="sp-t">Olly <span>plus</span></div><div class="sp-s">Кухня · техкарты · смена</div></div>
+<div class="sp-mid"><div class="sp-logo"><img src="olly-rings.svg?v=leaf1" alt=""></div><div class="sp-t">Olly <span>plus</span></div><div class="sp-s">Кухня · техкарты · смена</div></div>
 <div class="sp-bar"><i></i></div></div>
 <div id="root"></div>
-<div id="shield"><img src="icon-180.png?v=mark1" alt=""></div>
+<div id="shield"><img src="icon-180.png?v=leaf1" alt=""></div>
 <div class="toast" id="toast"></div>
-<link rel="stylesheet" href="lab.css?v=2701021057">
-<script src="core.js?v=2701021057"></script>
-<script src="lab.js?v=2701021057"></script>
-<script src="lab-ui.js?v=2701021057"></script>
-<script src="team.js?v=2701021057"></script>
+<link rel="stylesheet" href="lab.css?v=2701021105">
+<script src="core.js?v=2701021105"></script>
+<script src="lab.js?v=2701021105"></script>
+<script src="lab-ui.js?v=2701021105"></script>
+<script src="team.js?v=2701021105"></script>
 <script>
 /* =====================================================================
    НАСТРОЙКА
@@ -946,7 +948,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='02.01 · новый символ';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='02.01 · листья';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
@@ -1036,7 +1038,7 @@ function logout(){
 function renderLogin(){
   var root=$('root');
   var html = (DEMO?'<div class="demo-bar">Демо-режим: данные хранятся только на этом телефоне</div>':'')+
-    '<div class="login-head"><img class="logo" src="icon-512.png?v=mark1" alt=""><h1>'+brandHtml()+'</h1>'+
+    '<div class="login-head"><img class="logo" src="icon-512.png?v=leaf1" alt=""><h1>'+brandHtml()+'</h1>'+
     '<div class="sub">Техкарты кухни · Olly и London Prime</div></div><div class="login-wrap">';
   html += '<h2>Кто ты?</h2>';
   if(loginState.users===null){
@@ -1175,7 +1177,7 @@ function header(opts){
 }
 // главные экраны: крупный заголовок, как в ABR+
 function pageHead(title, sub){
-  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=mark1" alt="">'+brandHtml()+'<span class="who"><span class="person-name">'+esc(me().name)+'</span>'+(me().role?'<small class="person-role">'+esc(roleName(me().role))+'</small>':'')+'</span></div><h1 class="large">'+esc(title)+'</h1>'+(sub?'<div class="head-role">'+esc(sub)+'</div>':'')+'</div>';
+  return demoBar()+'<div class="page-head"><div class="eyebrow"><img src="icon-180.png?v=leaf1" alt="">'+brandHtml()+'<span class="who"><span class="person-name">'+esc(me().name)+'</span>'+(me().role?'<small class="person-role">'+esc(roleName(me().role))+'</small>':'')+'</span></div><h1 class="large">'+esc(title)+'</h1>'+(sub?'<div class="head-role">'+esc(sub)+'</div>':'')+'</div>';
 }
 var NAV_ALL = [{key:'menu', label:'Меню'}, {key:'special',label:'Special'}, {key:'pf', label:'ПФ'}, {key:'shift', label:'Смена'}, {key:'me', label:'Профиль'}];
 var NAV = NAV_ALL;

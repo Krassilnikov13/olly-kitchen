@@ -394,7 +394,7 @@ function renderTeam(){
           (last?'<td class="tot all'+(totals[u.name]?'':' zero')+'">'+'<span>'+fmt(totals[u.name])+'</span>'+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
     };
-    if(!D.all && crew.length) html+='<div class="ck-prog"><img aria-hidden="true" alt="" src="olly-mark.svg?v=mark1">Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
+    if(!D.all && crew.length) html+='<div class="ck-prog"><img aria-hidden="true" alt="" src="olly-mark.svg?v=leaf1">Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
     html+='<div class="tm-half">1 – 15</div>'+half(h1,false)+'<div class="tm-half">16 – '+all.length+'</div>'+half(h2,true);
     if(!crew.length) html+=emptyBox('Тебя нет в табеле','Попроси шефа добавить тебя в график');
     html+='<div class="tm-legend"><span><b style="color:#5fe08a">+</b> смена</span><span><b style="color:#ffb27a">++</b> двойная</span><span><b>−</b> не работал</span><span><b style="color:#aebdff">0,5</b> часть смены</span><span><b style="color:#d2b4ff">отп</b> отпуск</span><span><b style="color:#ff9fa6">бол</b> больничный</span><span class="tm-note">бледные — по графику, ещё не подтверждены</span></div>';
