@@ -16,8 +16,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-ny-180.png?v=ny1">
-<link rel="icon" type="image/png" href="icon-ny-512.png?v=ny1">
+<link rel="apple-touch-icon" href="icon-180.png?v=rings2">
+<link rel="icon" type="image/png" href="icon-512.png?v=rings2">
 <style>
   /* Стиль в духе ABR+: чёрный фон, тёмные скруглённые карточки, крупные заголовки,
      плавающая нижняя панель. Цвета бренда — из иконки: оранжевый, бежевый, сливочный. */
@@ -725,21 +725,20 @@
   @keyframes spSpin{to{transform:rotate(360deg)}}
   @media (prefers-reduced-motion:reduce){.sp-track,.sp-logo img,.sp-mid{animation:none}}
 </style>
-<link rel="stylesheet" href="winter/winter.css?v=2701020915">
 </head>
 <body>
-<script src="winter/olly-winter.js?v=2701020915"></script><script>/* новогодняя заставка; если файла нет — обычная */ var winterSplash=null; try{ winterSplash=window.startOllyWinter?window.startOllyWinter():null; }catch(e){}</script>
+<script>var winterSplash=null; /* новогодняя заставка выключена; вернуть: подключить winter/olly-winter.js и winter/winter.css */</script>
 <div id="splash" aria-hidden="true"><div class="sp-track"><img src="splash-mosaic.jpg" alt=""><img src="splash-mosaic.jpg" alt=""></div><div class="sp-veil"></div>
 <div class="sp-mid"><div class="sp-logo"><img src="olly-rings.svg" alt=""></div><div class="sp-t">Olly <span>plus</span></div><div class="sp-s">Кухня · техкарты · смена</div></div>
 <div class="sp-bar"><i></i></div></div>
 <div id="root"></div>
 <div id="shield"><img src="icon-180.png?v=rings1" alt=""></div>
 <div class="toast" id="toast"></div>
-<link rel="stylesheet" href="lab.css?v=2701020915">
-<script src="core.js?v=2701020915"></script>
-<script src="lab.js?v=2701020915"></script>
-<script src="lab-ui.js?v=2701020915"></script>
-<script src="team.js?v=2701020915"></script>
+<link rel="stylesheet" href="lab.css?v=2701021045">
+<script src="core.js?v=2701021045"></script>
+<script src="lab.js?v=2701021045"></script>
+<script src="lab-ui.js?v=2701021045"></script>
+<script src="team.js?v=2701021045"></script>
 <script>
 /* =====================================================================
    НАСТРОЙКА
@@ -947,7 +946,7 @@ function photoFallback(img){
 }
 
 var MAX_ACT_PHOTOS=6;
-var APP_BUILD='02.01 · значок замены';  // видно внизу профиля: по нему понятно, какая версия загрузилась
+var APP_BUILD='02.01 · обычная тема';  // видно внизу профиля: по нему понятно, какая версия загрузилась
 // Клавиатура на компьютере: «/» или ⌘K — поиск, Esc — назад
 document.addEventListener('keydown',function(e){
   var tag=(e.target&&e.target.tagName)||'';
