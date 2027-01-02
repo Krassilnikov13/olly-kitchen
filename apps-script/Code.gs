@@ -328,6 +328,8 @@ var Core = (function () {
     sched: ['id', 'date', 'user', 'shift'],
     marks: ['id', 'date', 'user', 'mark', 'by', 'at'],
     fines: ['id', 'date', 'user', 'amount', 'reason', 'by', 'at'],
+    swaps: ['id', 'date', 'user', 'team', 'by', 'at'],
+    subs: ['id', 'date', 'user', 'with', 'by', 'at'],     // user вышел вместо with   // человек в этот день работал на другом цехе
     cards: ['id', 'type', 'name', 'section', 'menuSection', 'halls', 'yield', 'yieldUnit', 'tech',
             'photoId', 'iikoCode', 'deleted', 'createdAt', 'updatedAt', 'updatedBy', 'revision', 'changedAt','special','hideService','guestIngredients','pitch','allergens','serveTime','prep','ready'],
     rows: ['id', 'cardId', 'pos', 'refCardId', 'name', 'unit', 'gross', 'net', 'note'],
@@ -340,7 +342,7 @@ var Core = (function () {
     checks: ['id', 'date', 'taskId', 'title', 'user', 'time', 'note', 'ok'],
     prep: ['id', 'date', 'user', 'cardId', 'name', 'qty', 'unit', 'done', 'doneAt', 'doneBy']
   };
-  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko', tasks: 'Чек-лист пункты', checks: 'Чек-лист отметки', prep: 'План заготовок', sched: 'График', marks: 'Табель', fines: 'Штрафы' };
+  var SHEET_NAMES = { users: 'Пользователи', cards: 'Карты', rows: 'Состав', log: 'Журнал', views: 'Просмотры', acks: 'Ознакомления', acts: 'Акты разбора', iiko: 'Внесено в iiko', tasks: 'Чек-лист пункты', checks: 'Чек-лист отметки', prep: 'План заготовок', sched: 'График', marks: 'Табель', fines: 'Штрафы', swaps: 'Подмены цеха', subs: 'Замены' };
 
   var SECTIONS = ['Горячий цех', 'Холодный цех'];
   var HALLS = ['Olly', 'London Prime'];
@@ -545,8 +547,8 @@ var Core = (function () {
       if (p.post !== undefined && str(r.post) !== post) details.push('должность: ' + (post || '—'));
       if (p.team !== undefined && str(r.team) !== team) details.push('в графике: ' + (team || 'по роли'));
       if (!details.length) return { ok: true, unchanged: true };
-      if (str(r.name) !== name) ['sched', 'marks', 'fines'].forEach(function (t) { // имя сменили — график и табель переезжают с ним
-        var a = db.get(t), ch = false; a.forEach(function (x) { if (str(x.user) === str(r.name)) { x.user = name; ch = true; } }); if (ch) db.set(t, a); });
+      if (str(r.name) !== name) ['sched', 'marks', 'fines', 'swaps', 'subs'].forEach(function (t) { // имя сменили — график и табель переезжают с ним
+        var a = db.get(t), ch = false; a.forEach(function (x) { if (str(x.user) === str(r.name)) { x.user = name; ch = true; } if (t === 'subs' && str(x['with']) === str(r.name)) { x['with'] = name; ch = true; } }); if (ch) db.set(t, a); });
       r.name = name; r.role = ROLE_WORD[newRole]; r.active = active ? 'да' : 'нет';
       if (p.post !== undefined) r.post = post;
       if (p.team !== undefined) r.team = team;
@@ -786,6 +788,8 @@ var Core = (function () {
     if (v === '' || v === '+' || v === '++' || v === '-' || v === 'отп' || v === 'бол') return v;
     var n = Number(v); return isFinite(n) && n > 0 && n <= 3 ? String(Math.round(n * 100) / 100) : null;
   }
+  function swapOk_(v) { v = str(v); return v === '' || (TEAMS.indexOf(v) >= 0 && v !== 'нет') ? v : null; }
+  function subOk_(v) { v = str(v).trim(); return v.length <= 60 ? v : null; }
   function getTeam(db, user, p) {
     var books = !!user && user.role === 'accountant';
     if (!onShift(user) && !books) return fail('forbidden', 'Нет доступа');
@@ -796,8 +800,10 @@ var Core = (function () {
     var sched = {}, marks = {}, keep = {};
     db.get('sched').forEach(function (x) { if (inR(x)) { sched[str(x.user) + '|' + dk_(x.date)] = str(x.shift); keep[str(x.user)] = 1; } });
     db.get('marks').forEach(function (x) { if (inR(x)) { keep[str(x.user)] = 1; if (all || str(x.user) === user.name) marks[str(x.user) + '|' + dk_(x.date)] = str(x.mark); } });
+    var swaps = {}; db.get('swaps').forEach(function (x) { if (inR(x) && (all || str(x.user) === user.name)) swaps[str(x.user) + '|' + dk_(x.date)] = str(x.team); });
+    var subs = {}; db.get('subs').forEach(function (x) { if (inR(x) && (all || str(x.user) === user.name || str(x['with']) === user.name)) subs[str(x.user) + '|' + dk_(x.date)] = str(x['with']); });
     var fines = all ? db.get('fines').filter(inR).map(function (x) { return { id: str(x.id), date: dk_(x.date), user: str(x.user), amount: num(x.amount), reason: str(x.reason), by: str(x.by) }; }) : [];
-    return { from: from, to: to, crew: crew_(db, keep), sched: sched, marks: marks, fines: fines, edit: edit, all: all, shifts: SHIFTS, teams: TEAMS };
+    return { from: from, to: to, crew: crew_(db, keep), sched: sched, marks: marks, swaps: swaps, subs: subs, fines: fines, edit: edit, all: all, shifts: SHIFTS, teams: TEAMS };
   }
   function upsert_(db, t, field, items, check) {
     var a = db.get(t), idx = {}, ch = false, bad = 0;
@@ -817,11 +823,13 @@ var Core = (function () {
   function teamOps(db, user, p) {
     if (!canEdit(user)) return fail('forbidden', 'График и табель правят шеф и су-шефы');
     p = p || {};
-    var sch = [], mk = [], errors = [];
+    var sch = [], mk = [], sw = [], sb = [], errors = [];
     ((p.ops) || []).slice(0, 400).forEach(function (o) {
       if (!o) return;
       if (o.a === 'sched') sch.push(o);
       else if (o.a === 'mark') mk.push(o);
+      else if (o.a === 'swap') sw.push(o);
+      else if (o.a === 'sub') sb.push(o);
       else if (o.a === 'fine') {
         var d = day_(o.date), am = num(o.amount);
         if (!d || !str(o.user) || !(am > 0)) { errors.push('Штраф: впиши сумму'); return; }
@@ -832,6 +840,8 @@ var Core = (function () {
     });
     if (sch.length && upsert_(db, 'sched', 'shift', sch, shiftOk_)) errors.push('Не понял время смены. Пиши так: 7:00-19:00');
     if (mk.length) { mk.forEach(function (m) { m.by = user.name; }); if (upsert_(db, 'marks', 'mark', mk, markOk_)) errors.push('Отметка: +, ++, − или доля смены (0,5)'); }
+    if (sw.length) { sw.forEach(function (m) { m.by = user.name; }); if (upsert_(db, 'swaps', 'team', sw, swapOk_)) errors.push('Цех не распознан'); }
+    if (sb.length && upsert_(db, 'subs', 'with', sb, subOk_)) errors.push('Замена: не понял, кого заменил');
     var r = getTeam(db, user, p); r.errors = errors; return r;
   }
   // пачка действий со «Смены» одним запросом + свежая смена в ответе

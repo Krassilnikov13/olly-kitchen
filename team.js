@@ -85,6 +85,14 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
   box-shadow:inset 0 0 0 1px #ffffff09
 }
 .tm button:disabled{opacity:1;cursor:default;-webkit-text-fill-color:currentColor}
+.tm .c{position:relative}
+.tm td .c.sw{box-shadow:inset 0 0 0 2px #9fb4ff!important;border-color:#9fb4ff!important;border-style:solid!important}
+.tm td .c.sub{box-shadow:inset 0 0 0 2px #ffd37b!important;border-color:#ffd37b!important;border-style:solid!important}
+.tm td .c.sw.sub{box-shadow:inset 0 0 0 2px #ffd37b,0 0 0 2px #9fb4ff!important}
+.tm-sub{position:absolute;left:3px;top:2px;font:700 8px/1 -apple-system,system-ui,sans-serif;font-style:normal;letter-spacing:0;color:#ffd37b;-webkit-text-fill-color:#ffd37b}
+.tm-subinfo{padding:12px 14px;border-radius:14px;background:#2a2412;color:#ffe3a1;font-size:15px}
+.tm-names{display:flex;flex-wrap:wrap;gap:8px}.tm-names button{appearance:none;border:0;border-radius:14px;background:#232327;color:#fff;padding:10px 12px;font-size:15px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}.tm-names small{color:#ffd37b;font-size:11.5px}
+.tm-sw{position:absolute;right:3px;bottom:2px;font:700 8.5px/1 -apple-system,system-ui,sans-serif;font-style:normal;letter-spacing:0;color:#b9caff;-webkit-text-fill-color:#b9caff}
 .tm .s1{--tile:#362911;--tone:#ffd37b}
 .tm .s2{--tile:#212949;--tone:#b9caff}
 .tm .s3{--tile:#11342e;--tone:#80e6cc}
@@ -320,6 +328,15 @@ function flush(tries){
   });
 }
 function setSched(u,d,s){ var t=T().data; if(s) t.sched[u+'|'+d]=s; else delete t.sched[u+'|'+d]; op({a:'sched',date:d,user:u,shift:s}); }
+function swapOf(t,u,d){ return (t.swaps||{})[u+'|'+d]||''; }
+var SW_TXT={'ГЦ':'гц','ХЦ':'хц','Шеф':'шеф','Су-шеф':'с/ш','Помощник':'пом'};
+function setSwap(u,d,v){ var t=T().data; t.swaps=t.swaps||{}; if(v) t.swaps[u+'|'+d]=v; else delete t.swaps[u+'|'+d]; op({a:'swap',date:d,user:u,team:v}); }
+function subOf(t,u,d){ return (t.subs||{})[u+'|'+d]||''; }                 // кого u заменил в этот день
+function subBy(t,u,d){ var s=t.subs||{}, k; for(k in s){ if(s[k]===u && k.slice(-11)==='|'+d) return k.slice(0,-11); } return ''; }   // кто заменил u
+function setSub(u,d,w){ var t=T().data; t.subs=t.subs||{}; if(w) t.subs[u+'|'+d]=w; else delete t.subs[u+'|'+d]; op({a:'sub',date:d,user:u,'with':w});
+  if(w){ var a=markOf(t,u,d), b=markOf(t,w,d);
+    if(a.v===''||a.v==='-') setMark(u,d,'+');          // вышел — смена
+    if(b.auto&&(b.v==='+'||b.v==='++')) setMark(w,d,'-'); } }   // кого заменили — не работал
 function setMark(u,d,m){ var t=T().data; if(m!=='') t.marks[u+'|'+d]=m; else delete t.marks[u+'|'+d]; op({a:'mark',date:d,user:u,mark:m}); }
 
 // ---------- экран ----------
@@ -371,7 +388,7 @@ function renderTeam(){
     var half=function(list,last){
       return '<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list, '<th class="dh sum"><b>Дни</b>2 нед.</th>'+(last?'<th class="dh sum all"><b>Всего</b>месяц</th>':''))+grpRows(crew, list.length+(last?2:1), function(u){
         return '<tr>'+nameCell(u, D.all?'person':'')+list.map(function(d){ var m=markOf(D,u.name,d), ed=mgr&&d<=td;
-          return '<td><button class="c '+markCls(m.v)+(m.auto&&m.v?' auto':'')+(d===td?' td':'')+'"'+(ed?' data-tm="mark" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(markTxt(m.v))+'</button></td>'; }).join('')+
+          return '<td><button class="c '+markCls(m.v)+(m.auto&&m.v?' auto':'')+(d===td?' td':'')+(swapOf(D,u.name,d)?' sw':'')+(subOf(D,u.name,d)||subBy(D,u.name,d)?' sub':'')+'"'+(ed?' data-tm="mark" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(markTxt(m.v))+(swapOf(D,u.name,d)?'<i class="tm-sw">'+esc(SW_TXT[swapOf(D,u.name,d)]||swapOf(D,u.name,d))+'</i>':'')+(subOf(D,u.name,d)||subBy(D,u.name,d)?'<i class="tm-sub">зам</i>':'')+'</button></td>'; }).join('')+
           (function(v){ return '<td class="tot'+(v?'':' zero')+'"><span>'+fmt(v)+'</span></td>'; })(sumOf(u.name,list))+
           (last?'<td class="tot all'+(totals[u.name]?'':' zero')+'">'+'<span>'+fmt(totals[u.name])+'</span>'+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
@@ -643,9 +660,21 @@ function markSheet(u,d){
   var opts=[['+','Смена'],['++','Двойная'],['-','Не работал'],['0.5','0,5'],['0.7','0,7'],['1.5','1,5'],['отп','Отпуск'],['бол','Больничный']];
   sheet('<div class="tm-panel"><h2>'+esc(u)+'</h2><div class="sub2">'+WD[dt.getDay()]+', '+dt.getDate()+' '+MON_G[dt.getMonth()]+(s?' · по графику '+esc(s==='вых'?'выходной':s):' · в графике пусто')+'</div>'+
     '<div class="tm-chips">'+opts.map(function(o){ return '<button data-mk="'+o[0]+'" class="'+(!m.auto&&m.v===o[0]?'sel':'')+'">'+esc(o[0]==='-'?'−':o[0].replace('.',','))+'<small>'+o[1]+'</small></button>'; }).join('')+'</div>'+
+    (function(){ var own=((D.crew||[]).filter(function(x){return x.name===u;})[0]||{}).team, cur=swapOf(D,u,d), list=['ГЦ','ХЦ'].filter(function(x){ return x!==own; });
+      return '<div class="field"><label>Работал на другом цехе</label><div class="tm-chips tm-swc">'+list.map(function(x){ return '<button data-sw="'+x+'" class="'+(cur===x?'sel':'')+'">'+esc(x)+'<small>'+(x==='ГЦ'?'Горячий цех':'Холодный цех')+'</small></button>'; }).join('')+(cur?'<button data-sw="">Свой<small>Убрать отметку</small></button>':'')+'</div></div>'; })()+
+    (function(){ var w=subOf(D,u,d), by=subBy(D,u,d);
+      if(w) return '<div class="field"><label>Замена</label><div class="tm-subinfo">Вышел вместо <b>'+esc(w)+'</b></div><button class="btn ghost" id="tm_unsub" style="width:100%;margin-top:8px">Убрать замену</button></div>';
+      if(by) return '<div class="field"><label>Замена</label><div class="tm-subinfo">Его заменил <b>'+esc(by)+'</b>. Убрать можно в клетке у '+esc(by)+'.</div></div>';
+      var work=function(x){ var v=D.sched[x+'|'+d]; return v&&v!=='вых'&&v!=='отп'&&v!=='бол'; };
+      var others=(D.crew||[]).filter(function(x){ return x.name!==u && !x.fired; }), on=others.filter(function(x){ return work(x.name); });
+      var list=on.length?on:others;
+      return '<div class="field"><label>Вышел на замену вместо</label><div class="tm-names">'+list.map(function(x){ return '<button data-sub="'+esc(x.name)+'">'+esc(x.name)+(work(x.name)?'<small>'+esc(D.sched[x.name+'|'+d])+'</small>':'')+'</button>'; }).join('')+'</div></div>'; })()+
     '<div class="field"><label>Другая доля смены</label><div class="two"><input class="inp" id="tm_part" inputmode="decimal" placeholder="Например, 0,3"><button class="btn ghost" id="tm_partOk" style="flex:0 0 auto">OK</button></div></div>'+
     '<div class="actions"><button class="btn ghost" data-x>Закрыть</button>'+(!m.auto?'<button class="btn ghost" id="tm_auto">Как по графику</button>':'')+'</div></div>', function(ov){
     ov.querySelector('[data-x]').onclick=closeSheet;
+    ov.querySelectorAll('[data-sub]').forEach(function(x){ x.onclick=function(e){ e.stopPropagation(); var w=x.getAttribute('data-sub'); closeSheet(); setSub(u,d,w); renderTeam(); toast(u+' вышел вместо '+w); }; });
+    var us=ov.querySelector('#tm_unsub'); if(us) us.onclick=function(){ closeSheet(); setSub(u,d,''); renderTeam(); toast('Замена убрана — проверь отметки у обоих'); };
+    ov.querySelectorAll('[data-sw]').forEach(function(x){ x.onclick=function(e){ e.stopPropagation(); var v=x.getAttribute('data-sw'); closeSheet(); setSwap(u,d,v===swapOf(D,u,d)?'':v); renderTeam(); toast(v?u+' — на '+v+' '+dt.getDate()+' '+MON_G[dt.getMonth()]:'Отметка цеха убрана'); }; });
     ov.querySelectorAll('.tm-chips [data-mk]').forEach(function(x){ x.onclick=function(e){ e.stopPropagation(); closeSheet(); setMark(u,d,x.getAttribute('data-mk')); renderTeam(); }; });
     ov.querySelector('#tm_partOk').onclick=function(){ var v=Core.markOk_(ov.querySelector('#tm_part').value); if(!v||v==='+'||v==='++'||v==='-'){ toast('Впиши долю: 0,3 / 0,5 / 1,5'); return; } closeSheet(); setMark(u,d,v); renderTeam(); };
     var a=ov.querySelector('#tm_auto'); if(a) a.onclick=function(){ closeSheet(); setMark(u,d,''); renderTeam(); };
@@ -767,12 +796,18 @@ function buildXlsx(D, month){
     return {rows:rows, tot:totRef, rng:rngRef, cv:cvRef};
   }
   var tab=grid('tabel');
+  var swList=function(n){ var by={}, out=[];
+    all.forEach(function(d){ var t=swapOf(D,n,d); if(t) (by[t]=by[t]||[]).push(pd(d).getDate()); });
+    Object.keys(by).forEach(function(t){ out.push('на '+t+': '+by[t].join(', ')); });
+    all.forEach(function(d){ var w=subOf(D,n,d), b=subBy(D,n,d), dd=pd(d).getDate()+'.'+mp[1];
+      if(w) out.push(dd+' вышел вместо '+w); if(b) out.push(dd+' вместо него вышел '+b); });
+    return out.join('; '); };
   // итоговые дни за месяц — блоком под двумя половинами, на том же листе
   tab.rows.push({c:[{v:'Итого за месяц · '+title,s:7}],h:22});
-  tab.rows.push({c:['ФИО','Должность','Дни','Отп.','Бол.'].map(function(v){ return {v:v,s:1}; }),h:18});
+  tab.rows.push({c:['ФИО','Должность','Дни','Отп.','Бол.','Цех / замены'].map(function(v){ return {v:v,s:1}; }),h:18});
   D.crew.forEach(function(u){
     var rg=tab.rng[u.name]||[], cv=tab.cv[u.name]||{d:0,o:0,b:0}, cnt=function(k,val){ return {f:rg.map(function(x){ return 'COUNTIF('+x+',"'+k+'")'; }).join('+')||'0',s:2,cv:val}; };
-    tab.rows.push({c:[{v:u.name,s:3},{v:u.post||u.team,s:9},{f:(tab.tot[u.name]||[]).join('+')||'0',s:6,cv:Math.round(cv.d*100)/100},cnt('отп',cv.o),cnt('бол',cv.b)],h:17});
+    tab.rows.push({c:[{v:u.name,s:3},{v:u.post||u.team,s:9},{f:(tab.tot[u.name]||[]).join('+')||'0',s:6,cv:Math.round(cv.d*100)/100},cnt('отп',cv.o),cnt('бол',cv.b),{v:swList(u.name),s:9}],h:17});
   });
   var w=[24,14].concat(Array(NC).fill(5.4)), files=[
     ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+[1].map(function(i){ return '<Override PartName="/xl/worksheets/sheet'+i+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('')+'</Types>'],
