@@ -89,7 +89,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm td .c.sw{box-shadow:inset 0 0 0 2px #9fb4ff!important;border-color:#9fb4ff!important;border-style:solid!important}
 .tm td .c.sub{box-shadow:inset 0 0 0 2px #ffd37b!important;border-color:#ffd37b!important;border-style:solid!important}
 .tm td .c.sw.sub{box-shadow:inset 0 0 0 2px #ffd37b,0 0 0 2px #9fb4ff!important}
-.tm-sub{position:absolute;left:3px;top:2px;font:700 8px/1 -apple-system,system-ui,sans-serif;font-style:normal;letter-spacing:0;color:#ffd37b;-webkit-text-fill-color:#ffd37b}
+.tm-sub{position:absolute;left:2px;top:2px;font:400 10px/1 -apple-system,system-ui,sans-serif;font-style:normal;letter-spacing:0;color:#ffd37b;-webkit-text-fill-color:#ffd37b}
 .tm-subinfo{padding:12px 14px;border-radius:14px;background:#2a2412;color:#ffe3a1;font-size:15px}
 .tm-names{display:flex;flex-wrap:wrap;gap:8px}.tm-names button{appearance:none;border:0;border-radius:14px;background:#232327;color:#fff;padding:10px 12px;font-size:15px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}.tm-names small{color:#ffd37b;font-size:11.5px}
 .tm-sw{position:absolute;right:3px;bottom:2px;font:700 8.5px/1 -apple-system,system-ui,sans-serif;font-style:normal;letter-spacing:0;color:#b9caff;-webkit-text-fill-color:#b9caff}
@@ -388,7 +388,7 @@ function renderTeam(){
     var half=function(list,last){
       return '<div class="tm-wrap" tabindex="0"><table class="tm">'+headRow(list, '<th class="dh sum"><b>Дни</b>2 нед.</th>'+(last?'<th class="dh sum all"><b>Всего</b>месяц</th>':''))+grpRows(crew, list.length+(last?2:1), function(u){
         return '<tr>'+nameCell(u, D.all?'person':'')+list.map(function(d){ var m=markOf(D,u.name,d), ed=mgr&&d<=td;
-          return '<td><button class="c '+markCls(m.v)+(m.auto&&m.v?' auto':'')+(d===td?' td':'')+(swapOf(D,u.name,d)?' sw':'')+(subOf(D,u.name,d)||subBy(D,u.name,d)?' sub':'')+'"'+(ed?' data-tm="mark" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(markTxt(m.v))+(swapOf(D,u.name,d)?'<i class="tm-sw">'+esc(SW_TXT[swapOf(D,u.name,d)]||swapOf(D,u.name,d))+'</i>':'')+(subOf(D,u.name,d)||subBy(D,u.name,d)?'<i class="tm-sub">зам</i>':'')+'</button></td>'; }).join('')+
+          return '<td><button class="c '+markCls(m.v)+(m.auto&&m.v?' auto':'')+(d===td?' td':'')+(swapOf(D,u.name,d)?' sw':'')+(subOf(D,u.name,d)||subBy(D,u.name,d)?' sub':'')+'"'+(ed?' data-tm="mark" data-u="'+esc(u.name)+'" data-d="'+d+'"':' disabled')+'>'+esc(markTxt(m.v))+(swapOf(D,u.name,d)?'<i class="tm-sw">'+esc(SW_TXT[swapOf(D,u.name,d)]||swapOf(D,u.name,d))+'</i>':'')+(subOf(D,u.name,d)||subBy(D,u.name,d)?'<i class="tm-sub" aria-label="замена">🔄</i>':'')+'</button></td>'; }).join('')+
           (function(v){ return '<td class="tot'+(v?'':' zero')+'"><span>'+fmt(v)+'</span></td>'; })(sumOf(u.name,list))+
           (last?'<td class="tot all'+(totals[u.name]?'':' zero')+'">'+'<span>'+fmt(totals[u.name])+'</span>'+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
