@@ -688,7 +688,7 @@ function sheetXml(rows, widths, freeze){
       if(c==null||c==='') return;
       var ref=col(ci)+(ri+1), s=typeof c==='object'&&c.s!=null?' s="'+c.s+'"':'';
       var v=typeof c==='object'?c.v:c;
-      if(typeof c==='object'&&c.f) x+='<c r="'+ref+'"'+s+'><f>'+xesc(c.f)+'</f></c>';
+      if(typeof c==='object'&&c.f) x+='<c r="'+ref+'"'+s+'><f>'+xesc(c.f)+'</f>'+(typeof c.cv==='number'?'<v>'+c.cv+'</v>':'')+'</c>';
       else if(typeof v==='number') x+='<c r="'+ref+'"'+s+'><v>'+v+'</v></c>';
       else if(v===''||v==null) x+='<c r="'+ref+'"'+s+'/>';
       else x+='<c r="'+ref+'"'+s+' t="inlineStr"><is><t xml:space="preserve">'+xesc(v)+'</t></is></c>';
@@ -741,7 +741,7 @@ function buildXlsx(D, month){
   var mp=month.split('-'), title=MON[+mp[1]-1]+' '+mp[0];
   var NC=16, totC=col(2+NC), firstC=col(2), lastC=col(1+NC);   // A имя, B должность, C..R дни, S итог
   function grid(kind){
-    var rngRef={};
+    var rngRef={}, cvRef={};
     var rows=[{c:[{v:(kind==='tabel'?'Табель':'График')+' · кухня Olly · '+title,s:7}],h:22},null], totRef={};
     halves.forEach(function(list,hi){
       var head1=['ФИО','Должность'].map(function(v){ return {v:v,s:1}; }), head2=[{v:'',s:1},{v:'',s:1}];
@@ -756,21 +756,23 @@ function buildXlsx(D, month){
             c.push(m==='++'?{v:'++',s:4}:m==='-'?{v:'-',s:5}:m==='+'?{v:'+',s:2}:m==='отп'||m==='бол'?{v:m,s:10}:m&&isFinite(n)?{v:n,s:10}:{v:'',s:2}); }
           else { var s=D.sched[u.name+'|'+d]||''; c.push(s==='вых'?{v:'вых',s:5}:s==='отп'||s==='бол'?{v:s,s:10}:{v:s,s:isDouble(s)?4:2}); }
         }
-        if(kind==='tabel'){ var rg=firstC+r+':'+lastC+r; c.push({f:'COUNTIF('+rg+',"+")+2*COUNTIF('+rg+',"++")+SUM('+rg+')',s:6}); (totRef[u.name]=totRef[u.name]||[]).push(totC+r); (rngRef[u.name]=rngRef[u.name]||[]).push(rg); }
+        if(kind==='tabel'){ var rg=firstC+r+':'+lastC+r, hv=0, ho=0, hb=0;
+          list.forEach(function(d){ var m=markOf(D,u.name,d).v, n=Number(m); if(m==='+') hv+=1; else if(m==='++') hv+=2; else if(m==='отп') ho++; else if(m==='бол') hb++; else if(m&&isFinite(n)) hv+=n; });
+          hv=Math.round(hv*100)/100; (cvRef[u.name]=cvRef[u.name]||{d:0,o:0,b:0}); cvRef[u.name].d+=hv; cvRef[u.name].o+=ho; cvRef[u.name].b+=hb;
+          c.push({f:'COUNTIF('+rg+',"+")+2*COUNTIF('+rg+',"++")+SUM('+rg+')',s:6,cv:hv}); (totRef[u.name]=totRef[u.name]||[]).push(totC+r); (rngRef[u.name]=rngRef[u.name]||[]).push(rg); }
         rows.push({c:c,h:17});
       });
       rows.push(null);
     });
-    return {rows:rows, tot:totRef, rng:rngRef};
+    return {rows:rows, tot:totRef, rng:rngRef, cv:cvRef};
   }
   var tab=grid('tabel');
   // итоговые дни за месяц — блоком под двумя половинами, на том же листе
   tab.rows.push({c:[{v:'Итого за месяц · '+title,s:7}],h:22});
-  var pad=function(a,hd){ var c=a.slice(0,2); while(c.length<2+NC-2) c.push({v:'',s:hd?1:2}); return c.concat(a.slice(2)); };   // Отп. и Бол. под двумя последними днями, смены под «Дни»
-  tab.rows.push({c:pad(['ФИО','Должность','Отп.','Бол.','Дни'].map(function(v){ return {v:v,s:1}; }),1),h:18});
+  tab.rows.push({c:['ФИО','Должность','Дни','Отп.','Бол.'].map(function(v){ return {v:v,s:1}; }),h:18});
   D.crew.forEach(function(u){
-    var rg=tab.rng[u.name]||[], cnt=function(k){ return {f:rg.map(function(x){ return 'COUNTIF('+x+',"'+k+'")'; }).join('+')||'0',s:2}; };
-    tab.rows.push({c:pad([{v:u.name,s:3},{v:u.post||u.team,s:9},cnt('отп'),cnt('бол'),{f:(tab.tot[u.name]||[]).join('+')||'0',s:6}]),h:17});
+    var rg=tab.rng[u.name]||[], cv=tab.cv[u.name]||{d:0,o:0,b:0}, cnt=function(k,val){ return {f:rg.map(function(x){ return 'COUNTIF('+x+',"'+k+'")'; }).join('+')||'0',s:2,cv:val}; };
+    tab.rows.push({c:[{v:u.name,s:3},{v:u.post||u.team,s:9},{f:(tab.tot[u.name]||[]).join('+')||'0',s:6,cv:Math.round(cv.d*100)/100},cnt('отп',cv.o),cnt('бол',cv.b)],h:17});
   });
   var w=[24,14].concat(Array(NC).fill(5.4)), files=[
     ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+[1].map(function(i){ return '<Override PartName="/xl/worksheets/sheet'+i+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('')+'</Types>'],
