@@ -763,21 +763,22 @@ function buildXlsx(D, month){
     });
     return {rows:rows, tot:totRef, rng:rngRef};
   }
-  var tab=grid('tabel'), gr=grid('sched');
-  var fines={}, why={}; (D.fines||[]).forEach(function(f){ fines[f.user]=(fines[f.user]||0)+Number(f.amount||0); (why[f.user]=why[f.user]||[]).push(pd(f.date).getDate()+'.'+mp[1]+' '+(f.reason||'')+' — '+Number(f.amount)); });
-  var sum=[{c:[{v:'Итоги · '+title,s:7}],h:22},null,{c:['ФИО','Должность','Отработано смен','Отпуск, дн.','Больничный, дн.','Штрафы, ₸','За что'].map(function(v){ return {v:v,s:1}; }),h:18}];
+  var tab=grid('tabel');
+  // итоговые дни за месяц — блоком под двумя половинами, на том же листе
+  tab.rows.push({c:[{v:'Итого за месяц · '+title,s:7}],h:22});
+  var pad=function(a,hd){ var c=a.slice(0,2); while(c.length<2+NC-2) c.push({v:'',s:hd?1:2}); return c.concat(a.slice(2)); };   // Отп. и Бол. под двумя последними днями, смены под «Дни»
+  tab.rows.push({c:pad(['ФИО','Должность','Отп.','Бол.','Дни'].map(function(v){ return {v:v,s:1}; }),1),h:18});
   D.crew.forEach(function(u){
-    sum.push({c:[{v:u.name,s:3},{v:u.post||u.team,s:9},{f:(tab.tot[u.name]||[]).map(function(x){ return "'Табель'!"+x; }).join('+')||'0',s:6},{f:(tab.rng[u.name]||[]).map(function(x){ return "COUNTIF('Табель'!"+x+',"отп")'; }).join('+')||'0',s:2},{f:(tab.rng[u.name]||[]).map(function(x){ return "COUNTIF('Табель'!"+x+',"бол")'; }).join('+')||'0',s:2},fines[u.name]?{v:fines[u.name],s:11}:{v:'',s:2},{v:(why[u.name]||[]).join('; '),s:9}],h:17});
+    var rg=tab.rng[u.name]||[], cnt=function(k){ return {f:rg.map(function(x){ return 'COUNTIF('+x+',"'+k+'")'; }).join('+')||'0',s:2}; };
+    tab.rows.push({c:pad([{v:u.name,s:3},{v:u.post||u.team,s:9},cnt('отп'),cnt('бол'),{f:(tab.tot[u.name]||[]).join('+')||'0',s:6}]),h:17});
   });
   var w=[24,14].concat(Array(NC).fill(5.4)), files=[
-    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+[1,2,3].map(function(i){ return '<Override PartName="/xl/worksheets/sheet'+i+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('')+'</Types>'],
+    ['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+[1].map(function(i){ return '<Override PartName="/xl/worksheets/sheet'+i+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('')+'</Types>'],
     ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Табель" sheetId="1" r:id="rId1"/><sheet name="Итоги" sheetId="2" r:id="rId2"/><sheet name="График" sheetId="3" r:id="rId3"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'],
-    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+[1,2,3].map(function(i){ return '<Relationship Id="rId'+i+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+i+'.xml"/>'; }).join('')+'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Табель" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+[1].map(function(i){ return '<Relationship Id="rId'+i+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+i+'.xml"/>'; }).join('')+'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
     ['xl/styles.xml',STYLES],
-    ['xl/worksheets/sheet1.xml',sheetXml(tab.rows, w.concat([7]), [2,4])],
-    ['xl/worksheets/sheet2.xml',sheetXml(sum, [24,16,16,12,14,12,60], [0,3])],
-    ['xl/worksheets/sheet3.xml',sheetXml(gr.rows, [24,14].concat(Array(NC).fill(10.5)), [2,4])]
+    ['xl/worksheets/sheet1.xml',sheetXml(tab.rows, w.concat([7]), [2,4])]
   ];
   return zip(files);
 }
