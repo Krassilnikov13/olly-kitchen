@@ -11,7 +11,7 @@ for (const size of [180,512,1024]) fs.accessSync(path.join(root,prefix+'icon-'+s
 const file = path.join(root,'index.html');
 const html = fs.readFileSync(file,'utf8');
 let count = 0;
-const updated = html.replace(/(["'(])(?:icons\/burgundy\/)?(icon-(?:180|512|1024)\.png\?v=rings1)/g,
+const updated = html.replace(/(["'(])(?:icons\/burgundy\/)?(icon-(?:180|512|1024)\.png\?v=[a-z0-9]+)/g,
   (_,start,asset) => { count++; return start+prefix+asset; });
 if (count < 6) throw Error('Ссылки на иконки изменились. Проверьте index.html.');
 if (updated !== html) fs.writeFileSync(file,updated);

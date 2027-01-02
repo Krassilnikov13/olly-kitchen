@@ -206,7 +206,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-half:after{display:none}
 .tm-screen .ck-prog{position:relative;overflow:hidden;flex-direction:column;align-items:flex-start;gap:3px;background:linear-gradient(115deg,#1b1919,#292019);padding:16px 18px;color:#d1c7be;box-shadow:inset 0 0 0 1px #ffffff10}
 .tm-screen .ck-prog b{color:white;font-size:29px}
-.tm-screen .ck-prog svg{position:absolute;right:-10px;top:50%;transform:translateY(-50%);width:127px;opacity:.63}
+.tm-screen .ck-prog img{position:absolute;right:-10px;top:50%;transform:translateY(-50%);width:127px;opacity:.63}
 .tm-legend{gap:9px 12px}
 .overlay:has(.tm-panel){background:#0007;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 .sheet:has(>.tm-panel){border-radius:30px 30px 0 0;background:#161618;padding:9px 17px max(24px,env(safe-area-inset-bottom))}
@@ -252,7 +252,7 @@ main.tm-screen{min-width:0;max-width:100%;box-sizing:border-box;padding-inline:1
 .tm-panel .tm-chips [data-s="бол"]{font-size:11px}
 .tm-panel .tm-chips [data-mk] small{font-size:10px}
 .tm-panel .tm-chips button{padding-inline:1px}
-.tm-screen .ck-prog svg{width:99px}
+.tm-screen .ck-prog img{width:99px}
 }
 
 @media(max-width:360px){
@@ -394,7 +394,7 @@ function renderTeam(){
           (last?'<td class="tot all'+(totals[u.name]?'':' zero')+'">'+'<span>'+fmt(totals[u.name])+'</span>'+(fines[u.name]?'<small>−'+fines[u.name].toLocaleString('ru-RU')+'</small>':'')+'</td>':'')+'</tr>';
       })+'</table></div>';
     };
-    if(!D.all && crew.length) html+='<div class="ck-prog"><svg aria-hidden="true" viewBox="0 0 860 800" fill="none" stroke="#FF812E" stroke-width="17"><circle cx="305" cy="196" r="176"/><circle cx="544" cy="189" r="176"/><circle cx="192" cy="406" r="176"/><circle cx="669" cy="392" r="176"/><circle cx="320" cy="615" r="176"/><circle cx="557" cy="603" r="176"/></svg>Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
+    if(!D.all && crew.length) html+='<div class="ck-prog"><img aria-hidden="true" alt="" src="olly-mark.svg?v=mark1">Отработано за месяц: <b>'+fmt(totals[me().name]||0)+' '+plural(Math.round(totals[me().name]||0),'смена','смены','смен')+'</b></div>';
     html+='<div class="tm-half">1 – 15</div>'+half(h1,false)+'<div class="tm-half">16 – '+all.length+'</div>'+half(h2,true);
     if(!crew.length) html+=emptyBox('Тебя нет в табеле','Попроси шефа добавить тебя в график');
     html+='<div class="tm-legend"><span><b style="color:#5fe08a">+</b> смена</span><span><b style="color:#ffb27a">++</b> двойная</span><span><b>−</b> не работал</span><span><b style="color:#aebdff">0,5</b> часть смены</span><span><b style="color:#d2b4ff">отп</b> отпуск</span><span><b style="color:#ff9fa6">бол</b> больничный</span><span class="tm-note">бледные — по графику, ещё не подтверждены</span></div>';
